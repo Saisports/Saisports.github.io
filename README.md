@@ -1,4 +1,4 @@
-# Saisports.github.io
+# sathish-26-ai.github.io
 
 Sathish's portfolio site: a single-page Three.js site with a 3D voice orb.
 

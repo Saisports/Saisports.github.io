@@ -1,6 +1,6 @@
 {
   "name": "Sathish",
-  "handle": "Saisports",
+  "handle": "sathish-26-ai",
   "role": "Technical Support Engineer at Twilio",
   "headline": "I make phone calls talk back.",
   "intro": "I support Twilio Voice and Segment customers by day, and build voice AI agents, MCP servers and support automation around the same tools.",
@@ -60,7 +60,7 @@
       "name": "segment-mcp",
       "kind": "Open source",
       "line": "An MCP server for the Twilio Segment Public API. Read-first: write tools stay off unless you opt in.",
-      "link": "https://github.com/Saisports/segment-mcp"
+      "link": "https://github.com/sathish-26-ai/segment-mcp"
     },
     {
       "name": "velai",
@@ -91,7 +91,7 @@
   "contact": {
     "linkedin": "https://www.linkedin.com/in/sathish-kumar-p-ba64342a1",
     "email": "",
-    "github": "https://github.com/Saisports"
+    "github": "https://github.com/sathish-26-ai"
   },
   "sampleNote": "",
   "hero": {
