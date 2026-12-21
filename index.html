@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sathish · voice AI and support engineering</title>
+<meta name="claude:search" content="A dark anime-style developer portfolio with an anime hero character standing in front of an interactive 3D voice orb made in Three.js. Visitors read an intro, skills, projects and contact links, with handwritten notes, paint splashes and brush-stroke headings. Like a dark anime portfolio or personal landing page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=Caveat:wght@600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e0b14;--bg2:#15111e;--ink:#f4f1fa;--soft:#c9c1d9;--cyan:#3de0ff;--lime:#c6ff3d;--purple:#8b5cf6;--line:rgba(244,241,250,.14)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--cyan)}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.hand{font-family:Caveat,cursive;font-size:24px;color:var(--lime);line-height:1.1}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;color:var(--cyan)}
+nav{position:sticky;top:0;z-index:5;background:rgba(14,11,20,.85);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:20px;min-height:60px;flex-wrap:wrap}
+nav b{font-family:"Space Grotesk";font-size:20px;margin-right:auto}
+nav a{color:var(--ink);text-decoration:none;font-size:15px;padding:10px 2px}
+nav a:hover,nav a:focus-visible{color:var(--cyan)}
+.hero{position:relative;overflow:hidden;min-height:calc(100svh - 60px);display:grid;align-items:center}
+.splash{position:absolute;right:-8%;top:6%;width:min(62vw,760px);opacity:.55;pointer-events:none}
+.hero .wrap{position:relative;width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:center}
+.copy{max-width:560px}
+.role{margin:0 0 14px}
+.hero h1{font-size:clamp(40px,7vw,76px);font-weight:700}
+.rot{display:block;margin-top:18px;font:500 clamp(20px,3vw,28px)/1.2 "Space Grotesk";color:var(--cyan);min-height:1.3em}
+.intro{font-size:18px;color:var(--soft);margin:18px 0 26px}
+.btns{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;font-weight:600;text-decoration:none;border:1px solid var(--line);color:var(--ink);background:rgba(14,11,20,.5)}
+.btn.main{background:var(--lime);border-color:var(--lime);color:#0e0b14}
+.btn:focus-visible,nav a:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+.stage{position:relative;aspect-ratio:4/5;max-height:78svh;width:100%;justify-self:center}
+#orb{position:absolute;inset:-12%;width:124%;height:124%;display:block;touch-action:pan-y;cursor:grab}
+.char{position:absolute;inset:6% 8% 0;display:flex;align-items:flex-end;justify-content:center;pointer-events:none}
+.char img{max-width:100%;max-height:100%;object-fit:contain;-webkit-mask-image:radial-gradient(ellipse 62% 72% at 50% 46%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 62% 72% at 50% 46%,#000 62%,transparent 100%)}
+.ph{width:68%;aspect-ratio:3/4;border:2px dashed rgba(198,255,61,.55);border-radius:24px;display:grid;place-items:center;text-align:center;padding:16px;background:rgba(14,11,20,.35)}
+.note1{position:absolute;left:-4%;bottom:10%;transform:rotate(-6deg);pointer-events:none}
+.note1 svg{display:block;margin-top:4px}
+section{padding:84px 0;border-top:1px solid var(--line)}
+section h2{font-size:clamp(32px,4.5vw,48px);margin-bottom:28px;display:inline-block;padding:0 6px;background:linear-gradient(transparent 58%,rgba(198,255,61,.35) 58%,rgba(198,255,61,.35) 92%,transparent 92%)}
+.alt{background:var(--bg2)}
+.about{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:40px}
+.about p{margin:0 0 16px;font-size:17px;max-width:68ch}
+.loc{font-size:22px;font-family:"Space Grotesk";color:var(--cyan)}
+.skills{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:28px}
+.skills h3{font-size:20px;margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips span{padding:6px 12px;border-radius:999px;border:1px solid var(--line);font:500 13px "JetBrains Mono",monospace}
+.projects{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+.card{padding:24px;border-radius:18px;background:rgba(244,241,250,.04);border:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.card small{font:500 13px "JetBrains Mono",monospace;color:var(--purple)}
+.card h3{font-size:24px}
+.card p{margin:0;color:var(--soft)}
+.card .private{font-size:13px;color:var(--soft);margin-top:auto}
+.contact{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}
+.note{font-size:13px;color:var(--soft);margin-top:22px}
+footer{padding:28px 0;font-size:14px;color:var(--soft);border-top:1px solid var(--line)}
+@media(max-width:760px){.about,.hero .wrap{grid-template-columns:minmax(0,1fr)}.stage{order:-1;max-height:56svh;width:min(100%,420px)}.hero{padding:20px 0 56px}.note1{left:0}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<nav><div class="wrap"><b id="navName">Sathish</b><a href="#about">About</a><a href="#skills">Skills</a><a href="#projects">Projects</a><a href="#contact">Contact</a></div></nav>
+
+<header class="hero">
+  <svg class="splash" viewBox="0 0 400 300" aria-hidden="true"><path fill="#8b5cf6" d="M60 140c-10-60 60-110 130-100 40 6 60-20 100-10 50 14 80 70 60 120-14 34 20 60-10 90-34 34-90 20-130 30-56 14-120-10-140-60-10-26 2-40-10-70z"/><circle cx="350" cy="70" r="14" fill="#8b5cf6"/><circle cx="40" cy="250" r="9" fill="#8b5cf6"/><circle cx="372" cy="230" r="6" fill="#8b5cf6"/></svg>
+  <div class="wrap">
+    <div class="copy">
+      <p class="role mono" id="role">Loading…</p>
+      <h1 id="headline"></h1>
+      <span class="rot" id="rot" aria-live="polite"></span>
+      <p class="intro" id="intro"></p>
+      <div class="btns"><a class="btn main" href="#projects">See projects</a><a class="btn" href="#contact">Get in touch</a></div>
+    </div>
+    <div class="stage">
+      <canvas id="orb" aria-label="A 3D sphere of light that ripples like a voice"></canvas>
+      <div class="char" id="char"></div>
+      <div class="note1 hand">drag the orb to spin it<svg width="70" height="30" viewBox="0 0 70 30" aria-hidden="true"><path d="M4 22c18 6 38 2 56-14" fill="none" stroke="#3de0ff" stroke-width="3" stroke-linecap="round"/><path d="M50 6l11 1-4 10" fill="none" stroke="#3de0ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    </div>
+  </div>
+</header>
+
+<section id="about"><div class="wrap about">
+  <div><h2>About</h2><p class="loc" id="loc"></p></div>
+  <div id="aboutText"></div>
+</div></section>
+
+<section id="skills" class="alt"><div class="wrap"><h2>What I work with</h2><div class="skills" id="skillList"></div></div></section>
+
+<section id="projects"><div class="wrap"><h2>Projects</h2><div class="projects" id="projList"></div></div></section>
+
+<section id="contact" class="alt"><div class="wrap">
+  <h2>Let's talk</h2>
+  <p class="intro" style="margin:0 0 16px">Open to remote roles in support engineering, voice AI and forward-deployed engineering.</p>
+  <div class="contact" id="contactList"></div>
+  <p class="note" id="note"></p>
+</div></section>
+
+<footer><div class="wrap">Built with Three.js. All page content comes from data.json.</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function render(d){
+  document.title=`${d.name} · voice AI and support engineering`;
+  $('navName').textContent=d.name;
+  $('role').textContent=d.role;
+  $('headline').textContent=d.headline;
+  $('intro').textContent=d.intro;
+  $('loc').textContent=d.location;
+  $('aboutText').innerHTML=(d.about||[]).map(p=>`<p>${esc(p)}</p>`).join('');
+  $('skillList').innerHTML=(d.skills||[]).map(g=>`<div><h3>${esc(g.group)}</h3><div class="chips">${g.items.map(i=>`<span>${esc(i)}</span>`).join('')}</div></div>`).join('');
+  $('projList').innerHTML=(d.projects||[]).map(p=>`<article class="card"><small>${esc(p.kind)}</small><h3>${esc(p.name)}</h3><p>${esc(p.line)}</p>${p.link?`<a href="${esc(p.link)}">View the code</a>`:'<span class="private">Code is private for now</span>'}</article>`).join('');
+  const c=d.contact||{},links=[];
+  if(c.linkedin)links.push(`<a class="btn main" href="${esc(c.linkedin)}">LinkedIn</a>`);
+  if(c.email)links.push(`<span class="btn">${esc(c.email)}</span>`);
+  if(c.github)links.push(`<a class="btn" href="${esc(c.github)}">GitHub</a>`);
+  $('contactList').innerHTML=links.join('');
+  $('note').textContent=d.sampleNote||'';
+  const h=d.hero||{},box=$('char');
+  const ph=()=>{box.innerHTML=`<div class="ph"><span class="hand">your anime hero goes here</span></div>`};
+  if(h.image){const im=new Image();im.alt=h.alt||d.name;im.onload=()=>{box.textContent='';box.appendChild(im)};im.onerror=ph;im.src=h.image}else ph();
+  const words=d.rotating||[];let i=0;
+  const tick=()=>{if(!words.length)return;$('rot').textContent=words[i%words.length];i++};
+  tick();if(!reduce)setInterval(tick,2600);
+}
+
+fetch('data.json').then(r=>r.json()).then(render).catch(()=>{$('role').textContent='Could not load data.json';});
+
+// 3D voice orb
+const canvas=$('orb');
+if(window.THREE){
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+  const scene=new THREE.Scene();
+  const cam=new THREE.PerspectiveCamera(45,1,.1,100);
+  cam.position.set(0,0,8.2);
+  const group=new THREE.Group();scene.add(group);
+
+  // particle sphere
+  const N=innerWidth<700?1400:2600,base=new Float32Array(N*3),pos=new Float32Array(N*3),col=new Float32Array(N*3);
+  const cA=new THREE.Color('#3de0ff'),cB=new THREE.Color('#8b5cf6'),tmp=new THREE.Color();
+  for(let k=0;k<N;k++){
+    const y=1-(k/(N-1))*2,r=Math.sqrt(1-y*y),th=k*2.39996;
+    base[k*3]=Math.cos(th)*r;base[k*3+1]=y;base[k*3+2]=Math.sin(th)*r;
+    tmp.copy(cA).lerp(cB,(y+1)/2);col[k*3]=tmp.r;col[k*3+1]=tmp.g;col[k*3+2]=tmp.b;
+  }
+  const pg=new THREE.BufferGeometry();
+  pg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  pg.setAttribute('color',new THREE.BufferAttribute(col,3));
+  const pts=new THREE.Points(pg,new THREE.PointsMaterial({size:.045,vertexColors:true,transparent:true,opacity:.95,depthWrite:false,blending:THREE.AdditiveBlending}));
+  group.add(pts);
+
+  // waveform rings, like a live call
+  const rings=[];
+  [[2.35,'#3de0ff',0],[2.75,'#c6ff3d',1.1],[3.15,'#8b5cf6',2.2]].forEach(([R,c,ph],j)=>{
+    const M=220,arr=new Float32Array(M*3),g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.BufferAttribute(arr,3));
+    const line=new THREE.LineLoop(g,new THREE.LineBasicMaterial({color:c,transparent:true,opacity:.55}));
+    line.rotation.x=Math.PI/2+(j-1)*.35;line.rotation.y=j*.5;
+    group.add(line);rings.push({line,arr,R,ph,M});
+  });
+
+  let tx=0,ty=0,rx=0,ry=0,drag=null,spin=0;
+  canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};canvas.style.cursor='grabbing'});
+  addEventListener('pointerup',()=>{drag=null;canvas.style.cursor='grab'});
+  addEventListener('pointermove',e=>{if(e.pointerType==='touch'&&!drag)return;
+    if(drag){spin+=(e.clientX-drag.x)*.008;ty+=(e.clientY-drag.y)*.004;drag={x:e.clientX,y:e.clientY}}
+    else{tx=(e.clientX/innerWidth-.5)*.6;ty=(e.clientY/innerHeight-.5)*.4}
+  });
+
+  function size(){
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+    group.position.y=.3;
+    if(reduce)frame(1500);
+  }
+  const ro=new ResizeObserver(size);ro.observe(canvas);size();
+
+  function frame(t){
+    t*=.001;
+    for(let k=0;k<N;k++){
+      const x=base[k*3],y=base[k*3+1],z=base[k*3+2];
+      const s=1.55+.12*Math.sin(x*4+t*2.2)+.09*Math.sin(y*6-t*3.1)+.06*Math.sin(z*5+t*1.7);
+      pos[k*3]=x*s;pos[k*3+1]=y*s;pos[k*3+2]=z*s;
+    }
+    pg.attributes.position.needsUpdate=true;
+    rings.forEach(r=>{
+      for(let m=0;m<r.M;m++){
+        const a=m/r.M*Math.PI*2,amp=.12*Math.sin(t*2+r.ph)*Math.sin(a*3+t)+.06*Math.sin(a*17-t*4+r.ph);
+        r.arr[m*3]=Math.cos(a)*(r.R+amp);r.arr[m*3+1]=Math.sin(a)*(r.R+amp);r.arr[m*3+2]=0;
+      }
+      r.line.geometry.attributes.position.needsUpdate=true;
+    });
+    rx+=(ty-rx)*.05;ry+=(tx-ry)*.05;
+    group.rotation.x=rx;group.rotation.y=ry+spin+t*.12;
+    renderer.render(scene,cam);
+  }
+
+  let on=true,raf=0;
+  const loop=t=>{frame(t);raf=requestAnimationFrame(loop)};
+  if(reduce){frame(1500)}else{
+    const io=new IntersectionObserver(es=>{on=es[0].isIntersecting;cancelAnimationFrame(raf);if(on&&!document.hidden)raf=requestAnimationFrame(loop)});
+    io.observe(canvas);
+    document.addEventListener('visibilitychange',()=>{cancelAnimationFrame(raf);if(on&&!document.hidden)raf=requestAnimationFrame(loop)});
+  }
+}
+}
+</script>
+</body>
+</html>

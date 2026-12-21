@@ -1,0 +1,101 @@
+{
+  "name": "Sathish",
+  "handle": "Saisports",
+  "role": "Technical Support Engineer at Twilio",
+  "headline": "I make phone calls talk back.",
+  "intro": "I support Twilio Voice and Segment customers by day, and build voice AI agents, MCP servers and support automation around the same tools.",
+  "location": "India · open to remote",
+  "rotating": [
+    "Voice AI agents",
+    "MCP servers",
+    "Support automation",
+    "Segment data pipelines"
+  ],
+  "about": [
+    "I'm a Technical Support Engineer at Twilio, working on Twilio Voice and Segment. Most of my day is finding out why a call or a data flow didn't do what someone expected.",
+    "On the side I turn that into tools: voice agents on Twilio ConversationRelay with Claude, MCP servers that let AI assistants work with real support systems, and a multi-agent setup that handles support tickets end to end.",
+    "I'm looking for remote roles in support engineering, voice AI and forward-deployed engineering."
+  ],
+  "skills": [
+    {
+      "group": "Voice and messaging",
+      "items": [
+        "Twilio Voice",
+        "ConversationRelay",
+        "TwiML",
+        "Studio",
+        "Verify"
+      ]
+    },
+    {
+      "group": "Data",
+      "items": [
+        "Segment",
+        "Identity resolution",
+        "Supabase",
+        "Postgres"
+      ]
+    },
+    {
+      "group": "AI and agents",
+      "items": [
+        "Claude",
+        "Model Context Protocol",
+        "Claude Code",
+        "Multi-agent workflows"
+      ]
+    },
+    {
+      "group": "Building",
+      "items": [
+        "Python",
+        "Node.js",
+        "Flutter / Dart",
+        "Godot"
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "name": "segment-mcp",
+      "kind": "Open source",
+      "line": "An MCP server for the Twilio Segment Public API. Read-first: write tools stay off unless you opt in.",
+      "link": "https://github.com/Saisports/segment-mcp"
+    },
+    {
+      "name": "velai",
+      "kind": "Product, in pilot",
+      "line": "A booking app for skilled local workers in Trichy: construction, repairs and home services. Flutter and Supabase.",
+      "link": ""
+    },
+    {
+      "name": "Roadside claim voice agent",
+      "kind": "Product, in progress",
+      "line": "A phone agent that takes a car breakdown claim, verifies the driver and keeps them updated. Twilio Voice and Claude.",
+      "link": ""
+    },
+    {
+      "name": "Guardian",
+      "kind": "Product, in progress",
+      "line": "An SOS badge that alerts guardians and dispatches help, simulated end to end on Twilio and Segment.",
+      "link": ""
+    },
+    {
+      "name": "Mythology battler",
+      "kind": "Side project",
+      "line": "A 2D tag-team fighter with heroes from Indian epics, built in Godot.",
+      "link": ""
+    }
+  ],
+  "certifications": [],
+  "contact": {
+    "linkedin": "",
+    "email": "",
+    "github": "https://github.com/Saisports"
+  },
+  "sampleNote": "Draft: LinkedIn, email and certifications are still to be added.",
+  "hero": {
+    "image": "assets/hero.webp",
+    "alt": "Anime-style illustration of Sathish wearing a headset"
+  }
+}
