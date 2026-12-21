@@ -10,6 +10,7 @@
 <style>
 :root{color-scheme:dark;--bg:#0e0b14;--bg2:#15111e;--ink:#f4f1fa;--soft:#c9c1d9;--cyan:#3de0ff;--lime:#c6ff3d;--purple:#8b5cf6;--line:rgba(244,241,250,.14)}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html{scroll-padding-top:72px;scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
 a{color:var(--cyan)}
@@ -174,7 +175,7 @@ micBtn.addEventListener('click',()=>{
 
 const canvas=$('scene');
 function sceneFail(err){
-  const im=$('banner');im.hidden=false;im.style.cssText='position:absolute;left:4%;bottom:0;height:96%;width:auto';
+  const im=$('banner');im.hidden=false;im.style.cssText='position:absolute;left:1%;bottom:0;height:92%;width:auto';
   im.src=(pendingData&&pendingData.scene&&pendingData.scene.banner)||'assets/hero-cut.webp';
   if(pendingData&&pendingData.scene&&pendingData.scene.banner)im.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
   $('shieldBtn').hidden=true;$('mic').hidden=true;$('tip').hidden=true;
