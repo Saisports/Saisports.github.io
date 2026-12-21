@@ -31,10 +31,16 @@ nav a:hover,nav a:focus-visible{color:var(--cyan)}
 .heard{position:absolute;top:12px;left:16px;right:16px;margin:0;font-size:14px;color:var(--soft);z-index:2;min-height:1.4em}
 .tip{position:absolute;top:10px;right:16px;margin:0;transform:rotate(3deg);z-index:2;text-align:right}
 .herobox{position:relative}
-.overlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-56%);width:min(44%,520px);text-align:center;z-index:2;pointer-events:none;text-shadow:0 2px 18px rgba(9,7,14,.9)}
+.overlay{position:absolute;left:47%;top:7%;transform:translateX(-50%);width:min(27%,440px);text-align:center;z-index:2;pointer-events:none;text-shadow:0 2px 18px rgba(9,7,14,.9)}
 .overlay::before{content:"";position:absolute;inset:-28px -36px;z-index:-1;background:radial-gradient(ellipse at center,rgba(9,7,14,.72),transparent 70%)}
 .overlay .btns{justify-content:center;pointer-events:auto}
-.overlay h1{font-size:clamp(28px,4vw,54px)}
+.overlay h1{font-size:clamp(22px,2.7vw,42px)}
+.overlay .rot{font-size:clamp(16px,1.7vw,22px);margin-top:8px}
+.overlay .btns{margin-top:14px}
+.overlay .btn{min-height:40px;padding:0 14px;font-size:14px}
+.below{max-width:760px;margin:20px 0 0}
+.dim{position:absolute;inset:0 0 0 50%;background:linear-gradient(90deg,transparent,rgba(9,7,14,.8) 35%);opacity:0;z-index:1;pointer-events:none}
+#scene{z-index:1}
 .overlay .intro{font-size:16px;margin:12px 0 18px}
 .me{margin:24px 0 0;max-width:360px}
 .me img{width:100%;display:block;-webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent)}
@@ -66,7 +72,7 @@ section h2{font-size:clamp(32px,4.5vw,48px);margin-bottom:28px}
 .contact{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}
 .note{font-size:13px;color:var(--soft);margin-top:22px}
 footer{padding:28px 0;font-size:14px;color:var(--soft);border-top:1px solid var(--line)}
-@media(max-width:760px){.about{grid-template-columns:minmax(0,1fr)}.window{aspect-ratio:4/3.4;max-height:70svh}.tip{display:none}.hud{left:0;right:0;justify-content:center}.overlay{position:static;transform:none;width:auto;text-align:left;margin-top:24px;text-shadow:none}.overlay::before{display:none}.overlay .btns{justify-content:flex-start}.overlay h1{font-size:clamp(32px,8vw,44px)}}
+@media(max-width:760px){.about{grid-template-columns:minmax(0,1fr)}.window{aspect-ratio:2/1;max-height:none}.tip{display:none}.hud{left:0;right:0;justify-content:center}.overlay{position:static;transform:none;width:auto;text-align:left;margin-top:24px;text-shadow:none}.overlay::before{display:none}.overlay .btns{justify-content:flex-start}.overlay h1{font-size:clamp(32px,8vw,44px)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -76,6 +82,7 @@ footer{padding:28px 0;font-size:14px;color:var(--soft);border-top:1px solid var(
 <header class="hero"><div class="wrap"><div class="herobox">
   <div class="window">
     <img id="banner" alt="" hidden>
+    <div class="dim" id="dim"></div>
     <canvas id="scene" aria-label="An illustrated guardian shields a child as two drones hover behind him and armoured villains walk closer"></canvas>
     <p class="heard" id="heard" aria-live="polite"></p>
     <p class="tip hand" id="tip">say the code word<br>“Suraksha”</p>
@@ -88,10 +95,11 @@ footer{padding:28px 0;font-size:14px;color:var(--soft);border-top:1px solid var(
     <p class="role mono" id="role">Loading…</p>
     <h1 id="headline"></h1>
     <span class="rot" id="rot" aria-live="polite"></span>
-    <p class="intro" id="intro"></p>
     <div class="btns" id="heroLinks"><a class="btn main" href="#projects">See projects</a></div>
   </div>
-</div></div></header>
+</div>
+<p class="intro below" id="intro"></p>
+</div></header>
 
 <section id="about"><div class="wrap about">
   <div><h2>About</h2><p class="loc" id="loc"></p><figure class="me" id="me"></figure></div>
@@ -147,6 +155,7 @@ function render(d){
   tick();if(!reduce)setInterval(tick,2600);
   const s=d.scene||{};
   if(s.codeWord){codeWord=s.codeWord;$('shieldBtn').textContent=codeWord;$('tip').innerHTML=`say the code word<br>“${esc(codeWord)}”`}
+  if(sceneOff&&s.banner){bannerStill(s.banner);return}
   if(sceneApi.ready)sceneApi.setArt(d);else pendingData=d;
 }
 fetch('data.json').then(r=>r.json()).then(render).catch(()=>{$('role').textContent='Could not load data.json';});
@@ -174,7 +183,10 @@ micBtn.addEventListener('click',()=>{
 });
 
 const canvas=$('scene');
+let sceneOff=false;
+function bannerStill(src){const im=$('banner');im.hidden=false;im.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';im.src=src}
 function sceneFail(err){
+  sceneOff=true;
   const im=$('banner');im.hidden=false;im.style.cssText='position:absolute;left:1%;bottom:0;height:92%;width:auto';
   im.src=(pendingData&&pendingData.scene&&pendingData.scene.banner)||'assets/hero-cut.webp';
   if(pendingData&&pendingData.scene&&pendingData.scene.banner)im.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
@@ -318,7 +330,7 @@ if(window.THREE){try{
     if(s.banner){
       if(s.childAt)B.child=s.childAt;if(s.dronesAt)B.drones=s.dronesAt;if(s.groundAt)B.ground=s.groundAt;if(s.shieldSize)B.shield=s.shieldSize;
       B.img.onload=()=>{B.on=true;B.img.hidden=false;[heroG,childG,floor,...villains,...drones].forEach(o=>o.visible=false);glows.forEach(g=>g.visible=true);layoutBanner();if(reduce)frame(now*1000+16)};
-      B.img.src=s.banner;return;
+      B.img.src=(canvas.clientWidth<800&&s.bannerSmall)?s.bannerSmall:s.banner;return;
     }
     if(h.image)imagePlane(h.image,h.facing==='left',m=>{heroG.remove(stand);heroPlane=m;heroG.add(m);fitPlane(m,L.heroH)});
     if(s.child)imagePlane(s.child,false,m=>{childG.remove(childStand);childG.add(m);fitPlane(m,2.6);childPlane=m});
@@ -350,6 +362,7 @@ if(window.THREE){try{
       glows.forEach((g,i)=>{g.position.set(pts[i][0],pts[i][1],1);const p=.18+.08*Math.sin(t*4+i*2)+shieldK*.15;g.scale.setScalar(p);g.material.opacity=.55+.3*Math.sin(t*4+i*2)})
       const pos=beamGeo.attributes.position.array;
       pos.set([pts[0][0],pts[0][1],1,pts[1][0],pts[1][1],1,c[0]+R*shieldK,c[1],1]);beamGeo.attributes.position.needsUpdate=true;beamMat.opacity=shieldK*.7;
+      $('dim').style.opacity=(shieldK*.85).toFixed(3);
       waveT+=dt;const wk=Math.min(1,waveT/1.6);wave.position.set(c[0],c[1],.5);wave.scale.setScalar(R*(1+wk*1.8));wave.material.opacity=waveT<1.6?(1-wk)*.8:0;
       renderer.render(scene,cam);return;
     }
