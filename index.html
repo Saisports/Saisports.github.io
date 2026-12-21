@@ -171,7 +171,7 @@ $('shieldBtn').addEventListener('click',()=>sceneApi.raise&&sceneApi.raise());
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const micBtn=$('mic');let rec=null,listening=false;
 let heardTimer=0;
-const heard=(t,hit)=>{const el=$('heard');el.classList.toggle('hit',!!hit);el.textContent=t;clearTimeout(heardTimer);if(t&&(hit||wantListen))heardTimer=setTimeout(()=>{el.classList.remove('hit');el.textContent=wantListen?'Listening…':''},hit?2500:3000)};
+const heard=(t,hit)=>{const el=$('heard');el.classList.toggle('hit',!!hit);el.textContent=t;clearTimeout(heardTimer);if(t&&(hit||wantListen))heardTimer=setTimeout(()=>{el.classList.remove('hit');el.textContent=''},2500)};
 const tail=t=>{const w=t.trim().split(/\s+/);return (w.length>7?'… ':'')+w.slice(-7).join(' ')};
 function matches(t){
   const n=t.toLowerCase().normalize('NFKD').replace(/[^a-z\u0900-\u097f ]/g,'');
@@ -187,7 +187,6 @@ function startRec(){
       const r=e.results[i];let hit=false,text=r[0].transcript.trim();
       for(let k=0;k<r.length;k++)if(matches(r[k].transcript)){hit=true;break}
       if(hit&&performance.now()-lastHit>1500){lastHit=performance.now();heard(`Heard “${codeWord}”`,true);sceneApi.raise&&sceneApi.raise()}
-      else if(!hit&&performance.now()-lastHit>2500)heard(tail(text));
     }
   };
   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){wantListen=false;heard('The microphone is blocked here. The button still works.')}};
@@ -197,7 +196,7 @@ function startRec(){
 micBtn.addEventListener('click',()=>{
   if(!SR){heard('Voice works in Chrome and Edge. The button does the same.');return}
   if(wantListen){wantListen=false;rec&&rec.stop();heard('');return}
-  try{wantListen=true;startRec();micBtn.setAttribute('aria-pressed','true');micBtn.textContent='● Listening';heard('Listening…')}
+  try{wantListen=true;startRec();micBtn.setAttribute('aria-pressed','true');micBtn.textContent='● Listening';heard('')}
   catch(err){wantListen=false;heard('Voice is not available here. The button still works.')}
 });
 
