@@ -55,6 +55,10 @@ section h2{font-size:clamp(32px,4.5vw,48px);margin-bottom:28px}
 .about{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:40px}
 .about p{margin:0 0 16px;font-size:17px;max-width:68ch}
 .loc{font-size:22px;font-weight:700;color:var(--cyan)}
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;counter-reset:s}
+.steps li{counter-increment:s;padding:22px;border-radius:18px;border:1px solid var(--line);background:rgba(244,241,250,.04)}
+.steps li::before{content:counter(s);display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--cyan);color:#0e0b14;font-weight:800;margin-bottom:12px}
+.steps h3{font-size:19px;margin-bottom:6px}.steps p{margin:0;color:var(--soft)}
 .skills{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:28px}
 .skills h3{font-size:20px;margin-bottom:12px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -73,7 +77,7 @@ footer{padding:28px 0;font-size:14px;color:var(--soft);border-top:1px solid var(
 </style>
 </head>
 <body>
-<nav><div class="wrap"><b id="navName">Sathish</b><a href="#about">About</a><a href="#skills">Skills</a><a href="#projects">Projects</a><a href="#contact">Contact</a></div></nav>
+<nav><div class="wrap"><b id="navName">Sathish</b><a href="#about">About</a><a href="#workflow">How I work</a><a href="#skills">Skills</a><a href="#projects">Projects</a><a href="#contact">Contact</a></div></nav>
 
 <header class="hero"><div class="wrap"><div class="herobox">
   <div class="window">
@@ -101,6 +105,8 @@ footer{padding:28px 0;font-size:14px;color:var(--soft);border-top:1px solid var(
   <div><h2>About</h2><p class="loc" id="loc"></p><figure class="me" id="me"></figure></div>
   <div id="aboutText"></div>
 </div></section>
+
+<section id="workflow"><div class="wrap"><h2 id="wfTitle">How I work a ticket</h2><ol class="steps" id="wfSteps"></ol></div></section>
 
 <section id="skills" class="alt"><div class="wrap"><h2>What I work with</h2><div class="skills" id="skillList"></div></div></section>
 
@@ -133,6 +139,8 @@ function render(d){
   $('intro').textContent=d.intro;
   $('loc').textContent=d.location;
   $('aboutText').innerHTML=(d.about||[]).map(p=>`<p>${esc(p)}</p>`).join('');
+  const wf=d.workflow||{};if(wf.title)$('wfTitle').textContent=wf.title;
+  $('wfSteps').innerHTML=(wf.steps||[]).map(x=>`<li><h3>${esc(x.name)}</h3><p>${esc(x.line)}</p></li>`).join('');
   $('skillList').innerHTML=(d.skills||[]).map(g=>`<div><h3>${esc(g.group)}</h3><div class="chips">${g.items.map(i=>`<span>${esc(i)}</span>`).join('')}</div></div>`).join('');
   $('projList').innerHTML=(d.projects||[]).map(p=>`<article class="card"><small>${esc(p.kind)}</small><h3>${esc(p.name)}</h3><p>${esc(p.line)}</p>${p.link?`<a href="${esc(p.link)}">View the code</a>`:'<span class="private">Code is private for now</span>'}</article>`).join('');
   const c=d.contact||{},links=[];

@@ -28,6 +28,16 @@
       ]
     },
     {
+      "group": "Observability and data",
+      "items": [
+        "Grafana",
+        "OpenSearch",
+        "Kibana",
+        "BigQuery",
+        "SQL"
+      ]
+    },
+    {
       "group": "Data",
       "items": [
         "Segment",
@@ -40,8 +50,9 @@
       "group": "AI and agents",
       "items": [
         "Claude",
-        "Model Context Protocol",
         "Claude Code",
+        "Model Context Protocol (MCP)",
+        "Custom Claude Code skills",
         "Multi-agent workflows"
       ]
     },
@@ -124,5 +135,26 @@
     "bannerSmall": "assets/banner-sm.webp",
     "wallAt": 47,
     "wallTop": 14
+  },
+  "workflow": {
+    "title": "How I work a ticket",
+    "steps": [
+      {
+        "name": "Read the ticket",
+        "line": "Claude Code, with my own support skill, pulls out what the customer saw and what to check first."
+      },
+      {
+        "name": "Follow the telemetry",
+        "line": "Through MCP, I run SQL in Grafana and BigQuery to trace the call or event end to end."
+      },
+      {
+        "name": "Check the logs",
+        "line": "OpenSearch and Kibana show what each service logged at that moment."
+      },
+      {
+        "name": "Answer with evidence",
+        "line": "I write up the cause, the fix and the proof, so the customer can act on it straight away."
+      }
+    ]
   }
 }
