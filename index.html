@@ -158,7 +158,7 @@ function render(d){
   if(sceneOff&&s.banner){bannerStill(s.banner);return}
   if(sceneApi.ready)sceneApi.setArt(d);else pendingData=d;
 }
-fetch('data.json').then(r=>r.json()).then(render).catch(()=>{$('role').textContent='Could not load data.json';});
+fetch('data.json',{cache:'no-cache'}).then(r=>r.json()).then(render).catch(()=>{$('role').textContent='Could not load data.json';});
 
 // Shield trigger: button or the code word by voice
 $('shieldBtn').addEventListener('click',()=>sceneApi.raise&&sceneApi.raise());
