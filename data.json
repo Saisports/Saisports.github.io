@@ -121,6 +121,8 @@
     "child": "",
     "ravanan": "",
     "kumbhakarnan": "",
-    "bannerSmall": "assets/banner-sm.webp"
+    "bannerSmall": "assets/banner-sm.webp",
+    "wallAt": 47,
+    "wallTop": 14
   }
 }
