@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sathish · voice AI and support engineering</title>
-<meta name="claude:search" content="A dark anime-style developer portfolio with an anime hero character standing in front of an interactive 3D voice orb made in Three.js. Visitors read an intro, skills, projects and contact links, with handwritten notes, paint splashes and brush-stroke headings. Like a dark anime portfolio or personal landing page.">
+<meta name="claude:search" content="A dark anime-style developer portfolio with a wide animated Three.js scene: an illustrated guardian shields a child while two drones hover behind him and armoured villains walk in. Visitors say the code word Suraksha, or tap a button, and the drones raise a force field that holds the villains back. Below are about, skills, projects and contact sections. Like a dark anime portfolio or interactive personal landing page.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=Caveat:wght@600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
@@ -22,27 +22,24 @@ nav .wrap{display:flex;align-items:center;gap:20px;min-height:60px;flex-wrap:wra
 nav b{font-family:"Space Grotesk";font-size:20px;margin-right:auto}
 nav a{color:var(--ink);text-decoration:none;font-size:15px;padding:10px 2px}
 nav a:hover,nav a:focus-visible{color:var(--cyan)}
-.hero{position:relative;overflow:hidden;min-height:calc(100svh - 60px);display:grid;align-items:center}
-.splash{position:absolute;right:-8%;top:6%;width:min(62vw,760px);opacity:.55;pointer-events:none}
-.hero .wrap{position:relative;width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:center}
-.copy{max-width:560px}
-.role{margin:0 0 14px}
-.hero h1{font-size:clamp(40px,7vw,76px);font-weight:700}
-.rot{display:block;margin-top:18px;font:500 clamp(20px,3vw,28px)/1.2 "Space Grotesk";color:var(--cyan);min-height:1.3em}
-.intro{font-size:18px;color:var(--soft);margin:18px 0 26px}
+.hero{padding:20px 0 56px}
+.window{position:relative;width:100%;aspect-ratio:16/7;max-height:62svh;border-radius:22px;overflow:hidden;background:radial-gradient(ellipse 60% 80% at 30% 100%,rgba(139,92,246,.22),transparent 70%),#09070e;border:1px solid var(--line)}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;left:0;right:0;bottom:12px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;z-index:2}
+.heard{position:absolute;top:12px;left:16px;right:16px;margin:0;font-size:14px;color:var(--soft);z-index:2;min-height:1.4em}
+.tip{position:absolute;top:10px;right:16px;margin:0;transform:rotate(3deg);z-index:2;text-align:right}
+.copy{max-width:760px;margin-top:28px}
+.role{margin:0 0 12px}
+.hero h1{font-size:clamp(38px,6.5vw,72px);font-weight:700}
+.rot{display:block;margin-top:14px;font:500 clamp(20px,3vw,28px)/1.2 "Space Grotesk";color:var(--cyan);min-height:1.3em}
+.intro{font-size:18px;color:var(--soft);margin:16px 0 24px}
 .btns{display:flex;gap:12px;flex-wrap:wrap}
-.btn{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;font-weight:600;text-decoration:none;border:1px solid var(--line);color:var(--ink);background:rgba(14,11,20,.5)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;font:600 15px Inter,sans-serif;text-decoration:none;border:1px solid var(--line);color:var(--ink);background:rgba(14,11,20,.7);cursor:pointer}
 .btn.main{background:var(--lime);border-color:var(--lime);color:#0e0b14}
+.btn[aria-pressed=true]{background:var(--cyan);border-color:var(--cyan);color:#0e0b14}
 .btn:focus-visible,nav a:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
-.stage{position:relative;aspect-ratio:4/5;max-height:78svh;width:100%;justify-self:center}
-#orb{position:absolute;inset:-12%;width:124%;height:124%;display:block;touch-action:pan-y;cursor:grab}
-.char{position:absolute;inset:6% 8% 0;display:flex;align-items:flex-end;justify-content:center;pointer-events:none}
-.char img{max-width:100%;max-height:100%;object-fit:contain;-webkit-mask-image:radial-gradient(ellipse 62% 72% at 50% 46%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 62% 72% at 50% 46%,#000 62%,transparent 100%)}
-.ph{width:68%;aspect-ratio:3/4;border:2px dashed rgba(198,255,61,.55);border-radius:24px;display:grid;place-items:center;text-align:center;padding:16px;background:rgba(14,11,20,.35)}
-.note1{position:absolute;left:-4%;bottom:10%;transform:rotate(-6deg);pointer-events:none}
-.note1 svg{display:block;margin-top:4px}
 section{padding:84px 0;border-top:1px solid var(--line)}
-section h2{font-size:clamp(32px,4.5vw,48px);margin-bottom:28px;display:inline-block;padding:0 6px;background:linear-gradient(transparent 58%,rgba(198,255,61,.35) 58%,rgba(198,255,61,.35) 92%,transparent 92%)}
+section h2{font-size:clamp(32px,4.5vw,48px);margin-bottom:28px}
 .alt{background:var(--bg2)}
 .about{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:40px}
 .about p{margin:0 0 16px;font-size:17px;max-width:68ch}
@@ -60,30 +57,31 @@ section h2{font-size:clamp(32px,4.5vw,48px);margin-bottom:28px;display:inline-bl
 .contact{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}
 .note{font-size:13px;color:var(--soft);margin-top:22px}
 footer{padding:28px 0;font-size:14px;color:var(--soft);border-top:1px solid var(--line)}
-@media(max-width:760px){.about,.hero .wrap{grid-template-columns:minmax(0,1fr)}.stage{order:-1;max-height:56svh;width:min(100%,420px)}.hero{padding:20px 0 56px}.note1{left:0}}
+@media(max-width:760px){.about{grid-template-columns:minmax(0,1fr)}.window{aspect-ratio:4/3.4;max-height:70svh}.tip{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
 <nav><div class="wrap"><b id="navName">Sathish</b><a href="#about">About</a><a href="#skills">Skills</a><a href="#projects">Projects</a><a href="#contact">Contact</a></div></nav>
 
-<header class="hero">
-  <svg class="splash" viewBox="0 0 400 300" aria-hidden="true"><path fill="#8b5cf6" d="M60 140c-10-60 60-110 130-100 40 6 60-20 100-10 50 14 80 70 60 120-14 34 20 60-10 90-34 34-90 20-130 30-56 14-120-10-140-60-10-26 2-40-10-70z"/><circle cx="350" cy="70" r="14" fill="#8b5cf6"/><circle cx="40" cy="250" r="9" fill="#8b5cf6"/><circle cx="372" cy="230" r="6" fill="#8b5cf6"/></svg>
-  <div class="wrap">
-    <div class="copy">
-      <p class="role mono" id="role">Loading…</p>
-      <h1 id="headline"></h1>
-      <span class="rot" id="rot" aria-live="polite"></span>
-      <p class="intro" id="intro"></p>
-      <div class="btns"><a class="btn main" href="#projects">See projects</a><a class="btn" href="#contact">Get in touch</a></div>
-    </div>
-    <div class="stage">
-      <canvas id="orb" aria-label="A 3D sphere of light that ripples like a voice"></canvas>
-      <div class="char" id="char"></div>
-      <div class="note1 hand">drag the orb to spin it<svg width="70" height="30" viewBox="0 0 70 30" aria-hidden="true"><path d="M4 22c18 6 38 2 56-14" fill="none" stroke="#3de0ff" stroke-width="3" stroke-linecap="round"/><path d="M50 6l11 1-4 10" fill="none" stroke="#3de0ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<header class="hero"><div class="wrap">
+  <div class="window">
+    <canvas id="scene" aria-label="An illustrated guardian shields a child as two drones hover behind him and armoured villains walk closer"></canvas>
+    <p class="heard" id="heard" aria-live="polite"></p>
+    <p class="tip hand" id="tip">say the code word<br>“Suraksha”</p>
+    <div class="hud" role="group" aria-label="Scene controls">
+      <button class="btn" id="shieldBtn" aria-pressed="false">Suraksha</button>
+      <button class="btn" id="mic" aria-pressed="false">Use your voice</button>
     </div>
   </div>
-</header>
+  <div class="copy">
+    <p class="role mono" id="role">Loading…</p>
+    <h1 id="headline"></h1>
+    <span class="rot" id="rot" aria-live="polite"></span>
+    <p class="intro" id="intro"></p>
+    <div class="btns"><a class="btn main" href="#projects">See projects</a><a class="btn" href="#contact">Get in touch</a></div>
+  </div>
+</div></header>
 
 <section id="about"><div class="wrap about">
   <div><h2>About</h2><p class="loc" id="loc"></p></div>
@@ -109,6 +107,9 @@ footer{padding:28px 0;font-size:14px;color:var(--soft);border-top:1px solid var(
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let codeWord='Suraksha';
+const sceneApi={ready:false,setArt:null,raise:null};
+let pendingData=null;
 
 function render(d){
   document.title=`${d.name} · voice AI and support engineering`;
@@ -126,93 +127,233 @@ function render(d){
   if(c.github)links.push(`<a class="btn" href="${esc(c.github)}">GitHub</a>`);
   $('contactList').innerHTML=links.join('');
   $('note').textContent=d.sampleNote||'';
-  const h=d.hero||{},box=$('char');
-  const ph=()=>{box.innerHTML=`<div class="ph"><span class="hand">your anime hero goes here</span></div>`};
-  if(h.image){const im=new Image();im.alt=h.alt||d.name;im.onload=()=>{box.textContent='';box.appendChild(im)};im.onerror=ph;im.src=h.image}else ph();
   const words=d.rotating||[];let i=0;
   const tick=()=>{if(!words.length)return;$('rot').textContent=words[i%words.length];i++};
   tick();if(!reduce)setInterval(tick,2600);
+  const s=d.scene||{};
+  if(s.codeWord){codeWord=s.codeWord;$('shieldBtn').textContent=codeWord;$('tip').innerHTML=`say the code word<br>“${esc(codeWord)}”`}
+  if(sceneApi.ready)sceneApi.setArt(d);else pendingData=d;
 }
-
 fetch('data.json').then(r=>r.json()).then(render).catch(()=>{$('role').textContent='Could not load data.json';});
 
-// 3D voice orb
-const canvas=$('orb');
+// Shield trigger: button or the code word by voice
+$('shieldBtn').addEventListener('click',()=>sceneApi.raise&&sceneApi.raise());
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const micBtn=$('mic');let rec=null,listening=false;
+const heard=t=>{$('heard').textContent=t};
+function matches(t){
+  t=t.toLowerCase().replace(/[^a-z ]/g,'');
+  const w=codeWord.toLowerCase();
+  return t.includes(w)||/sura?k?sh?a|suraksa|surakshaa|shield|protect/.test(t);
+}
+micBtn.addEventListener('click',()=>{
+  if(!SR){heard('Voice works in Chrome and Edge. The button does the same.');return}
+  if(listening){rec&&rec.stop();return}
+  try{
+    rec=new SR();rec.lang='en-IN';rec.continuous=true;rec.interimResults=false;
+    rec.onresult=e=>{const t=e.results[e.results.length-1][0].transcript.trim();if(matches(t)){heard(`Heard “${t}”. Shield up!`);sceneApi.raise&&sceneApi.raise()}else heard(`Heard “${t}”. Say “${codeWord}”.`)};
+    rec.onerror=e=>heard(e.error==='not-allowed'?'The microphone is blocked here. The button still works.':'Voice stopped. Tap the voice button to try again.');
+    rec.onend=()=>{listening=false;micBtn.setAttribute('aria-pressed','false')};
+    rec.start();listening=true;micBtn.setAttribute('aria-pressed','true');heard(`Listening… say “${codeWord}”`);
+  }catch(err){heard('Voice is not available here. The button still works.')}
+});
+
+const canvas=$('scene');
 if(window.THREE){
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+  renderer.outputEncoding=THREE.sRGBEncoding;
   const scene=new THREE.Scene();
-  const cam=new THREE.PerspectiveCamera(45,1,.1,100);
-  cam.position.set(0,0,8.2);
-  const group=new THREE.Group();scene.add(group);
+  const H=10;let W=20;
+  const cam=new THREE.OrthographicCamera(-10,10,5,-5,-50,50);
+  cam.position.z=10;
+  scene.add(new THREE.AmbientLight(0x9a8fc0,.75));
+  const keyL=new THREE.DirectionalLight(0x3de0ff,.8);keyL.position.set(-3,4,6);scene.add(keyL);
+  const rimL=new THREE.DirectionalLight(0x8b5cf6,.7);rimL.position.set(4,2,4);scene.add(rimL);
+  const GROUND=-5;
+  const loader=new THREE.TextureLoader();
+  const std=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.6,metalness:.2},o));
+  const glow=c=>new THREE.MeshBasicMaterial({color:c});
 
-  // particle sphere
-  const N=innerWidth<700?1400:2600,base=new Float32Array(N*3),pos=new Float32Array(N*3),col=new Float32Array(N*3);
-  const cA=new THREE.Color('#3de0ff'),cB=new THREE.Color('#8b5cf6'),tmp=new THREE.Color();
-  for(let k=0;k<N;k++){
-    const y=1-(k/(N-1))*2,r=Math.sqrt(1-y*y),th=k*2.39996;
-    base[k*3]=Math.cos(th)*r;base[k*3+1]=y;base[k*3+2]=Math.sin(th)*r;
-    tmp.copy(cA).lerp(cB,(y+1)/2);col[k*3]=tmp.r;col[k*3+1]=tmp.g;col[k*3+2]=tmp.b;
-  }
-  const pg=new THREE.BufferGeometry();
-  pg.setAttribute('position',new THREE.BufferAttribute(pos,3));
-  pg.setAttribute('color',new THREE.BufferAttribute(col,3));
-  const pts=new THREE.Points(pg,new THREE.PointsMaterial({size:.045,vertexColors:true,transparent:true,opacity:.95,depthWrite:false,blending:THREE.AdditiveBlending}));
-  group.add(pts);
+  // floor line
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,.04),new THREE.MeshBasicMaterial({color:0x3de0ff,transparent:true,opacity:.25}));floor.position.y=GROUND+.02;scene.add(floor);
 
-  // waveform rings, like a live call
-  const rings=[];
-  [[2.35,'#3de0ff',0],[2.75,'#c6ff3d',1.1],[3.15,'#8b5cf6',2.2]].forEach(([R,c,ph],j)=>{
-    const M=220,arr=new Float32Array(M*3),g=new THREE.BufferGeometry();
-    g.setAttribute('position',new THREE.BufferAttribute(arr,3));
-    const line=new THREE.LineLoop(g,new THREE.LineBasicMaterial({color:c,transparent:true,opacity:.55}));
-    line.rotation.x=Math.PI/2+(j-1)*.35;line.rotation.y=j*.5;
-    group.add(line);rings.push({line,arr,R,ph,M});
-  });
+  // the guardian: image plane, swapped in from data.json
+  const heroG=new THREE.Group();scene.add(heroG);
+  let heroPlane=null;
+  // stand-in until the image loads
+  const stand=new THREE.Group();
+  const sBody=new THREE.Mesh(new THREE.CylinderGeometry(.9,1.2,3.6,12),std(0x1c1828));sBody.position.y=1.8;stand.add(sBody);
+  const sHead=new THREE.Mesh(new THREE.SphereGeometry(.65,16,12),std(0xe0b090));sHead.position.y=4.2;stand.add(sHead);
+  heroG.add(stand);
 
-  let tx=0,ty=0,rx=0,ry=0,drag=null,spin=0;
-  canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};canvas.style.cursor='grabbing'});
-  addEventListener('pointerup',()=>{drag=null;canvas.style.cursor='grab'});
-  addEventListener('pointermove',e=>{if(e.pointerType==='touch'&&!drag)return;
-    if(drag){spin+=(e.clientX-drag.x)*.008;ty+=(e.clientY-drag.y)*.004;drag={x:e.clientX,y:e.clientY}}
-    else{tx=(e.clientX/innerWidth-.5)*.6;ty=(e.clientY/innerHeight-.5)*.4}
-  });
+  // child, held behind the guardian
+  const childG=new THREE.Group();scene.add(childG);
+  const childStand=new THREE.Group();
+  const cBody=new THREE.Mesh(new THREE.CylinderGeometry(.32,.46,1.2,10),std(0xc6ff3d));cBody.position.y=.95;childStand.add(cBody);
+  const cHead=new THREE.Mesh(new THREE.SphereGeometry(.38,16,12),std(0xffc9a3));cHead.position.y=1.9;childStand.add(cHead);
+  const hair=new THREE.Mesh(new THREE.SphereGeometry(.4,16,12,0,Math.PI*2,0,Math.PI/2),std(0x2a1c18));hair.position.y=1.95;childStand.add(hair);
+  [-.15,.15].forEach(x=>{const l=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,.5,8),std(0x3a3350));l.position.set(x,.25,0);childStand.add(l)});
+  const arm=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,1,8),std(0xffc9a3));arm.rotation.z=Math.PI/2.6;arm.position.set(.55,1.15,0);childStand.add(arm);
+  childG.add(childStand);
+  let childPlane=null;
 
-  function size(){
-    const w=canvas.clientWidth,h=canvas.clientHeight;
-    renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
-    group.position.y=.3;
-    if(reduce)frame(1500);
-  }
-  const ro=new ResizeObserver(size);ro.observe(canvas);size();
-
-  function frame(t){
-    t*=.001;
-    for(let k=0;k<N;k++){
-      const x=base[k*3],y=base[k*3+1],z=base[k*3+2];
-      const s=1.55+.12*Math.sin(x*4+t*2.2)+.09*Math.sin(y*6-t*3.1)+.06*Math.sin(z*5+t*1.7);
-      pos[k*3]=x*s;pos[k*3+1]=y*s;pos[k*3+2]=z*s;
-    }
-    pg.attributes.position.needsUpdate=true;
-    rings.forEach(r=>{
-      for(let m=0;m<r.M;m++){
-        const a=m/r.M*Math.PI*2,amp=.12*Math.sin(t*2+r.ph)*Math.sin(a*3+t)+.06*Math.sin(a*17-t*4+r.ph);
-        r.arr[m*3]=Math.cos(a)*(r.R+amp);r.arr[m*3+1]=Math.sin(a)*(r.R+amp);r.arr[m*3+2]=0;
-      }
-      r.line.geometry.attributes.position.needsUpdate=true;
+  // drones behind the guardian's head
+  const droneMat=std(0x2a2440,{metalness:.6,roughness:.35});
+  const rotorMat=new THREE.MeshBasicMaterial({color:0xc9c1d9,transparent:true,opacity:.5,side:THREE.DoubleSide});
+  function makeDrone(){
+    const g=new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(.8,.22,.5),droneMat));
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(.1,10,8),glow(0x3de0ff));eye.position.set(.3,-.05,.26);g.add(eye);
+    const rotors=[];
+    [-1,1].forEach(x=>{
+      const a=new THREE.Mesh(new THREE.BoxGeometry(.5,.06,.08),droneMat);a.position.set(x*.55,.08,0);g.add(a);
+      const r=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.02,16),rotorMat);r.position.set(x*.8,.16,0);g.add(r);rotors.push(r);
     });
-    rx+=(ty-rx)*.05;ry+=(tx-ry)*.05;
-    group.rotation.x=rx;group.rotation.y=ry+spin+t*.12;
+    g.userData.rotors=rotors;return g;
+  }
+  const drones=[makeDrone(),makeDrone()];drones.forEach(d=>scene.add(d));
+
+  // villains: sci-fi stand-ins until the art is added
+  function villain(kind){
+    const g=new THREE.Group(),inner=new THREE.Group();g.add(inner);
+    const armour=std(kind==='k'?0x3b2a4f:0x2f2340,{metalness:.7,roughness:.3});
+    const trim=glow(kind==='k'?0xff8a3d:0xff2e6e);
+    const s=kind==='k'?1.45:1;
+    const body=new THREE.Mesh(new THREE.BoxGeometry(1.5*s,2.2*s,1*s),armour);body.position.y=2.1*s;inner.add(body);
+    const belt=new THREE.Mesh(new THREE.BoxGeometry(1.56*s,.12*s,1.05*s),trim);belt.position.y=1.2*s;inner.add(belt);
+    [-.45,.45].forEach(x=>{const l=new THREE.Mesh(new THREE.BoxGeometry(.5*s,1.1*s,.6*s),armour);l.position.set(x*s,.55*s,0);l.name='leg';inner.add(l)});
+    const shoulders=new THREE.Mesh(new THREE.BoxGeometry(2.1*s,.35*s,1*s),armour);shoulders.position.y=3.2*s;inner.add(shoulders);
+    const heads=kind==='r'?[-4,-3,-2,-1,0,1,2,3,4,5].map(i=>i-.5):[0];
+    heads.forEach((i,k)=>{
+      const big=kind==='k'||Math.abs(i)<.6;
+      const hs=(big?.42:.26)*s;
+      const h=new THREE.Mesh(new THREE.BoxGeometry(hs*1.4,hs*1.5,hs*1.3),armour);
+      h.position.set(i*.36*s,3.75*s+(big?.15:-Math.abs(i)*.02)*s,-Math.abs(i)*.05);
+      inner.add(h);
+      const visor=new THREE.Mesh(new THREE.BoxGeometry(hs*1.2,hs*.22,.02),trim);visor.position.set(h.position.x,h.position.y+hs*.1,h.position.z+hs*.66);inner.add(visor);
+    });
+    g.userData={inner,s,kind,x:0,pushed:0};
+    return g;
+  }
+  const villains=[villain('r'),villain('k')];villains.forEach(v=>scene.add(v));
+
+  // force field
+  const shieldG=new THREE.Group();scene.add(shieldG);
+  const fieldFill=new THREE.Mesh(new THREE.CircleGeometry(1,64,0,Math.PI),new THREE.MeshBasicMaterial({color:0x3de0ff,transparent:true,opacity:.12,depthWrite:false,blending:THREE.AdditiveBlending}));
+  const fieldEdge=new THREE.Mesh(new THREE.RingGeometry(.97,1,96,1,0,Math.PI),new THREE.MeshBasicMaterial({color:0x3de0ff,transparent:true,opacity:.9,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));
+  const hexes=new THREE.Group();
+  for(let r=.25;r<1;r+=.25)hexes.add(new THREE.Mesh(new THREE.RingGeometry(r-.004,r,6,1,0,Math.PI),new THREE.MeshBasicMaterial({color:0xc6ff3d,transparent:true,opacity:.3,depthWrite:false,side:THREE.DoubleSide})));
+  shieldG.add(fieldFill,fieldEdge,hexes);shieldG.scale.setScalar(.001);shieldG.visible=false;
+  const beamMat=new THREE.LineBasicMaterial({color:0x3de0ff,transparent:true,opacity:0});
+  const beamGeo=new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(9),3));
+  const beam=new THREE.Line(beamGeo,beamMat);scene.add(beam);
+
+  // layout, recomputed on resize
+  const L={heroX:0,heroH:7.4,childX:0,shieldX:0,shieldR:5,stopX:0,startX:0};
+  function layout(){
+    const left=-W/2,narrow=W<14;
+    L.heroH=narrow?6.6:7.6;
+    L.heroX=left+W*(narrow?.36:.3);
+    L.childX=L.heroX-(narrow?2.1:2.4);
+    L.shieldX=L.heroX-.6;
+    L.shieldR=narrow?4.4:5.4;
+    L.stopX=L.shieldX+L.shieldR+1.1;
+    L.startX=W/2+2;
+    heroG.position.set(L.heroX,GROUND,0);
+    childG.position.set(L.childX,GROUND,-.5);
+    childG.scale.setScalar(narrow?.95:1.1);
+    shieldG.position.set(L.shieldX,GROUND,.4);
+    const vs=narrow?.7:.9;villains.forEach(v=>v.scale.setScalar(vs));
+    if(heroPlane)fitPlane(heroPlane,L.heroH);
+  }
+  function fitPlane(m,h){const a=m.userData.aspect||1;m.scale.set(h*a*(m.userData.flip?-1:1),h,1);m.position.y=h/2}
+  function imagePlane(url,flip,cb){
+    loader.load(url,tex=>{
+      tex.encoding=THREE.sRGBEncoding;
+      const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+      m.userData.aspect=tex.image.width/tex.image.height;m.userData.flip=flip;cb(m);
+    },undefined,()=>{});
+  }
+  function villainArt(v,url){
+    imagePlane(url,false,m=>{v.userData.inner.visible=false;v.add(m);fitPlane(m,(v.userData.kind==='k'?7.5:5.6));v.userData.plane=m});
+  }
+  sceneApi.setArt=d=>{
+    const h=d.hero||{},s=d.scene||{};
+    if(h.image)imagePlane(h.image,h.facing==='left',m=>{heroG.remove(stand);heroPlane=m;heroG.add(m);fitPlane(m,L.heroH)});
+    if(s.child)imagePlane(s.child,false,m=>{childG.remove(childStand);childG.add(m);fitPlane(m,2.6);childPlane=m});
+    if(s.ravanan)villainArt(villains[0],s.ravanan);
+    if(s.kumbhakarnan)villainArt(villains[1],s.kumbhakarnan);
+  };
+  sceneApi.ready=true;if(pendingData)sceneApi.setArt(pendingData);
+
+  // state
+  let shieldUntil=0,shieldK=0,now=0,last=0;
+  function reset(){villains[0].userData.x=L.startX;villains[1].userData.x=L.startX+3.2}
+  sceneApi.raise=()=>{shieldUntil=now+7;$('shieldBtn').setAttribute('aria-pressed','true');if(reduce){shieldK=1;frame(now*1000+16)}};
+
+  const tmp=new THREE.Vector3();
+  function frame(ms){
+    now=ms*.001;const dt=Math.min(.05,Math.max(.001,now-last));last=now;const t=now;
+    const up=now<shieldUntil;
+    if(!up&&$('shieldBtn').getAttribute('aria-pressed')==='true')$('shieldBtn').setAttribute('aria-pressed','false');
+    shieldK+=((up?1:0)-shieldK)*(reduce?1:Math.min(1,dt*5));
+    shieldG.visible=shieldK>.02;
+    shieldG.scale.set(L.shieldR*shieldK,L.shieldR*shieldK,1);
+    fieldEdge.material.opacity=.6+.35*Math.sin(t*6);
+    hexes.rotation.z=0;
+
+    // drones: behind the head at rest, on the field edge when it is up
+    const headY=GROUND+L.heroH*.86;
+    const rest=[[L.heroX-1.4,headY+.5,-1],[L.heroX+1.3,headY+.9,-1]];
+    const guard=[[L.shieldX+L.shieldR*Math.cos(1.05),GROUND+L.shieldR*Math.sin(1.05),1],[L.shieldX+L.shieldR*Math.cos(.35),GROUND+L.shieldR*Math.sin(.35),1]];
+    drones.forEach((d,i)=>{
+      const p=up?guard[i]:rest[i];
+      tmp.set(p[0],p[1]+Math.sin(t*2+i*1.7)*.15,p[2]);
+      d.position.lerp(tmp,reduce?1:Math.min(1,dt*3));
+      d.rotation.z=(tmp.x-d.position.x)*-.25;
+      d.userData.rotors.forEach((r,k)=>r.rotation.y+=(k?1:-1)*dt*30);
+    });
+    const pos=beamGeo.attributes.position.array;
+    pos.set([drones[0].position.x,drones[0].position.y,1,drones[1].position.x,drones[1].position.y,1,L.shieldX+L.shieldR*shieldK,GROUND,1]);
+    beamGeo.attributes.position.needsUpdate=true;beamMat.opacity=shieldK*.7;
+
+    // villains walk in slowly; the field holds them back
+    villains.forEach((v,i)=>{
+      const u=v.userData,stop=L.stopX+i*2.6;
+      if(up){const edge=L.shieldX+L.shieldR*shieldK+1.2+i*2.4;if(u.x<edge)u.x+=Math.min(edge-u.x,dt*3.5)}
+      else if(u.x>stop)u.x-=dt*(reduce?99:.55);
+      if(u.x<stop&&!up)u.x=stop;
+      const walking=!up&&u.x>stop+.01;
+      v.position.set(u.x,GROUND+(walking?Math.abs(Math.sin(t*3+i))*.12:0),-.2-i*.3);
+      if(u.inner.visible){
+        u.inner.rotation.z=up?.12:Math.sin(t*3+i)*.04*(walking?1:0);
+        u.inner.children.forEach(c=>{if(c.name==='leg')c.rotation.x=walking?Math.sin(t*6+c.position.x*10)*.35:0});
+      }
+      if(u.plane)u.plane.rotation.z=up?.08:(walking?Math.sin(t*3+i)*.03:0);
+    });
+    // after a scare, the villains back off and come again
+    if(!up&&shieldUntil&&now>shieldUntil+4&&villains[0].userData.x<=L.stopX+.02){shieldUntil=0;reset()}
+
+    childG.rotation.y=0;childG.position.y=GROUND+(up?0:Math.abs(Math.sin(t*1.5))*.03);
     renderer.render(scene,cam);
   }
-
+  function size(){
+    const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
+    renderer.setSize(w,h,false);
+    W=H*w/h;cam.left=-W/2;cam.right=W/2;cam.top=H/2;cam.bottom=-H/2;cam.updateProjectionMatrix();
+    layout();
+    if(!villains[0].userData.x)reset();
+    if(reduce){villains[0].userData.x=L.stopX;villains[1].userData.x=L.stopX+2.6;frame(2000)}
+  }
+  const ro=new ResizeObserver(size);ro.observe(canvas);size();
   let on=true,raf=0;
-  const loop=t=>{frame(t);raf=requestAnimationFrame(loop)};
-  if(reduce){frame(1500)}else{
+  const loop=ms=>{frame(ms);raf=requestAnimationFrame(loop)};
+  if(!reduce){
     const io=new IntersectionObserver(es=>{on=es[0].isIntersecting;cancelAnimationFrame(raf);if(on&&!document.hidden)raf=requestAnimationFrame(loop)});
     io.observe(canvas);
     document.addEventListener('visibilitychange',()=>{cancelAnimationFrame(raf);if(on&&!document.hidden)raf=requestAnimationFrame(loop)});
-  }
+  }else{setInterval(()=>frame(performance.now()),500)}
 }
 }
 </script>

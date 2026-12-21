@@ -95,7 +95,14 @@
   },
   "sampleNote": "",
   "hero": {
-    "image": "assets/hero.webp",
-    "alt": "Anime-style illustration of Sathish wearing a headset"
+    "image": "assets/hero-cut.webp",
+    "alt": "Anime-style illustration of Sathish wearing a headset",
+    "facing": "left"
+  },
+  "scene": {
+    "child": "",
+    "ravanan": "",
+    "kumbhakarnan": "",
+    "codeWord": "Suraksha"
   }
 }
