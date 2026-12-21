@@ -173,7 +173,14 @@ micBtn.addEventListener('click',()=>{
 });
 
 const canvas=$('scene');
-if(window.THREE){
+function sceneFail(err){
+  const im=$('banner');im.hidden=false;im.style.cssText='position:absolute;left:4%;bottom:0;height:96%;width:auto';
+  im.src=(pendingData&&pendingData.scene&&pendingData.scene.banner)||'assets/hero-cut.webp';
+  if(pendingData&&pendingData.scene&&pendingData.scene.banner)im.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
+  $('shieldBtn').hidden=true;$('mic').hidden=true;$('tip').hidden=true;
+  console.warn('Scene off:',err&&err.message);
+}
+if(window.THREE){try{
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
   renderer.outputEncoding=THREE.sRGBEncoding;
@@ -397,7 +404,8 @@ if(window.THREE){
     io.observe(canvas);
     document.addEventListener('visibilitychange',()=>{cancelAnimationFrame(raf);if(on&&!document.hidden)raf=requestAnimationFrame(loop)});
   }else{setInterval(()=>frame(performance.now()),500)}
-}
+}catch(err){sceneFail(err)}
+}else sceneFail(new Error('Three.js did not load'))
 }
 </script>
 </body>
