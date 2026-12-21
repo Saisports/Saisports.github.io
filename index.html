@@ -29,7 +29,7 @@ nav a:hover,nav a:focus-visible{color:var(--cyan)}
 #banner{position:absolute;max-width:none;user-select:none;pointer-events:none;will-change:transform}
 .hud{position:absolute;right:16px;bottom:14px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;z-index:3}
 .heard{position:absolute;left:16px;bottom:16px;max-width:min(46%,360px);margin:0;padding:6px 12px;border-radius:999px;background:rgba(9,7,14,.72);font-size:14px;color:var(--soft);z-index:2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.heard:empty{display:none}
+.heard:empty{display:none}.controls:empty{display:none}
 .heard.hit{color:#0e0b14;background:var(--cyan);font-weight:700}
 .tip{position:absolute;top:12px;right:16px;margin:0;z-index:2;text-align:right;background:rgba(9,7,14,.6);padding:4px 10px;border-radius:999px}
 .herobox{position:relative}
@@ -74,7 +74,7 @@ section h2{font-size:clamp(32px,4.5vw,48px);margin-bottom:28px}
 .contact{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}
 .note{font-size:13px;color:var(--soft);margin-top:22px}
 footer{padding:28px 0;font-size:14px;color:var(--soft);border-top:1px solid var(--line)}
-@media(max-width:760px){.about{grid-template-columns:minmax(0,1fr)}.window{aspect-ratio:2/1;max-height:none}.tip{display:none}.hud{left:0;right:0;justify-content:center}.overlay h1{font-size:clamp(30px,8vw,42px)}}
+@media(max-width:760px){.about{grid-template-columns:minmax(0,1fr)}.window{aspect-ratio:2/1;max-height:none}.tip{display:none}nav .wrap{flex-wrap:nowrap;gap:16px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}nav .wrap::-webkit-scrollbar{display:none}nav b{font-size:18px;margin-right:6px;flex:none}nav a{font-size:14px;white-space:nowrap;flex:none}.controls{display:flex;flex-direction:column;align-items:center;gap:10px;margin:14px 0 6px}.controls .hud,.controls .heard{position:static;max-width:100%}.controls .hud{justify-content:center}.overlay h1{font-size:clamp(30px,8vw,42px)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .lnote{color:var(--soft);max-width:60ch;margin:0 0 18px}.certs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}.cert{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--bg2)}.cert small{color:var(--cyan);font-weight:600}.cert h3{margin:6px 0 10px;font-size:1.05rem}.cert .st{font-size:.8rem;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.08)}.cert .st.on{background:var(--cyan);color:#0e0b14;font-weight:700}
 </style>
@@ -466,6 +466,14 @@ if(window.THREE){try{
 }catch(err){sceneFail(err)}
 }else sceneFail(new Error('Three.js did not load'))
 }
+
+// On narrow screens, move the voice controls and the "Heard" flash under the banner so nothing overlaps.
+(()=>{const win=document.querySelector('.window');if(!win)return;
+  const ctr=document.createElement('div');ctr.className='controls';win.after(ctr);
+  const parts=[document.querySelector('.hud'),document.getElementById('heard')].filter(Boolean);
+  const mq=matchMedia('(max-width:760px)');
+  const place=()=>{const host=mq.matches?ctr:win;parts.forEach(p=>host.appendChild(p))};
+  mq.addEventListener?mq.addEventListener('change',place):mq.addListener(place);place();})();
 </script>
 </body>
 </html>
