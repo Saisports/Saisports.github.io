@@ -12,17 +12,20 @@
     "Segment data pipelines"
   ],
   "about": [
-    "I'm a Technical Support Engineer at Twilio, working on Twilio Voice and Segment. Most of my day is finding out why a call or a data flow didn't do what someone expected.",
+    "I'm a Technical Support Engineer at Twilio, working on Programmable Voice, TwiML, WebRTC, ConversationRelay, SIP and Segment. Most of my day is finding out why a call or a data flow didn't do what someone expected.",
     "On the side I turn that into tools: voice agents on Twilio ConversationRelay with Claude, MCP servers that let AI assistants work with real support systems, and a multi-agent setup that handles support tickets end to end.",
+    "I'm also the founder of velai, a worker-booking app for Trichy, now in pilot.",
     "I'm looking for remote roles in support engineering, voice AI and forward-deployed engineering."
   ],
   "skills": [
     {
       "group": "Voice and messaging",
       "items": [
-        "Twilio Voice",
-        "ConversationRelay",
+        "Programmable Voice",
         "TwiML",
+        "WebRTC",
+        "ConversationRelay",
+        "SIP",
         "Studio",
         "Verify"
       ]
@@ -98,7 +101,18 @@
       "link": ""
     }
   ],
-  "certifications": [],
+  "certifications": [
+    {
+      "name": "Claude Code 101",
+      "by": "Anthropic",
+      "status": "Completed"
+    },
+    {
+      "name": "Intro to MCP",
+      "by": "Anthropic",
+      "status": "In progress"
+    }
+  ],
   "contact": {
     "linkedin": "https://www.linkedin.com/in/sathish-kumar-p-ba64342a1",
     "email": "",
@@ -156,5 +170,6 @@
         "line": "I write up the cause, the fix and the proof, so the customer can act on it straight away."
       }
     ]
-  }
+  },
+  "learningNote": "17 licenses and certifications on LinkedIn so far, most of them LinkedIn Learning courses, and the list keeps growing."
 }
