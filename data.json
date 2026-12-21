@@ -100,9 +100,26 @@
     "facing": "left"
   },
   "scene": {
+    "banner": "",
+    "childAt": [
+      16,
+      72
+    ],
+    "dronesAt": [
+      [
+        24,
+        22
+      ],
+      [
+        36,
+        18
+      ]
+    ],
+    "groundAt": 92,
+    "shieldSize": 0.42,
+    "codeWord": "Suraksha",
     "child": "",
     "ravanan": "",
-    "kumbhakarnan": "",
-    "codeWord": "Suraksha"
+    "kumbhakarnan": ""
   }
 }
