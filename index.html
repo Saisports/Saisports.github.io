@@ -29,7 +29,7 @@ nav a:hover,nav a:focus-visible{color:var(--cyan)}
 #banner{position:absolute;max-width:none;user-select:none;pointer-events:none;will-change:transform}
 .hud{position:absolute;right:16px;bottom:14px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;z-index:3}
 .heard{position:absolute;left:16px;bottom:16px;max-width:min(46%,360px);margin:0;padding:6px 12px;border-radius:999px;background:rgba(9,7,14,.72);font-size:14px;color:var(--soft);z-index:2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.heard:empty{display:none}.controls:empty{display:none}
+.heard:empty{display:none}.hud .btn{min-height:0;padding:5px 12px 5px 9px;gap:7px;font:500 13px Inter,sans-serif;background:rgba(9,7,14,.72);color:var(--ink);border:1px solid var(--line);box-shadow:none}.hud .btn::before{content:'';flex:none;width:11px;height:11px;border-radius:50%;border:2px solid var(--cyan);box-sizing:border-box;transition:background .2s,box-shadow .2s}.hud .btn[aria-pressed=true]{color:var(--cyan);border-color:var(--cyan)}.hud .btn[aria-pressed=true]::before{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}.hud .btn:hover{border-color:var(--cyan)}.heard{font-size:12px;padding:4px 10px}.controls:empty{display:none}
 .heard.hit{color:#0e0b14;background:var(--cyan);font-weight:700}
 .tip{position:absolute;top:12px;right:16px;margin:0;z-index:2;text-align:right;background:rgba(9,7,14,.6);padding:4px 10px;border-radius:999px}
 .herobox{position:relative}
@@ -91,7 +91,7 @@ footer{padding:28px 0;font-size:14px;color:var(--soft);border-top:1px solid var(
     <p class="tip hand" id="tip">Say the code word “Suraksha”</p>
     <div class="hud" role="group" aria-label="Scene controls">
       <button class="btn" id="shieldBtn" aria-pressed="false">Suraksha</button>
-      <button class="btn" id="mic" aria-pressed="false">Use your voice</button>
+      <button class="btn" id="mic" aria-pressed="false">Voice</button>
     </div>
   </div>
   <div class="overlay">
@@ -196,13 +196,13 @@ function startRec(){
     }
   };
   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){wantListen=false;heard('The microphone is blocked here. The button still works.')}};
-  rec.onend=()=>{if(wantListen){try{rec.start()}catch(_){setTimeout(()=>wantListen&&startRec(),300)}}else{micBtn.setAttribute('aria-pressed','false');micBtn.textContent='Use your voice'}};
+  rec.onend=()=>{if(wantListen){try{rec.start()}catch(_){setTimeout(()=>wantListen&&startRec(),300)}}else{micBtn.setAttribute('aria-pressed','false');micBtn.textContent='Voice'}};
   rec.start();
 }
 micBtn.addEventListener('click',()=>{
   if(!SR){heard('Voice works in Chrome and Edge. The button does the same.');return}
   if(wantListen){wantListen=false;rec&&rec.stop();heard('');return}
-  try{wantListen=true;startRec();micBtn.setAttribute('aria-pressed','true');micBtn.textContent='● Listening';heard('')}
+  try{wantListen=true;startRec();micBtn.setAttribute('aria-pressed','true');micBtn.textContent='Listening';heard('')}
   catch(err){wantListen=false;heard('Voice is not available here. The button still works.')}
 });
 
