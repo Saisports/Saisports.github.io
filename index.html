@@ -77,6 +77,7 @@ footer{padding:28px 0;font-size:14px;color:var(--soft);border-top:1px solid var(
 @media(max-width:760px){.about{grid-template-columns:minmax(0,1fr)}.window{aspect-ratio:2/1;max-height:none}.tip{display:none}nav .wrap{flex-wrap:nowrap;gap:16px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}nav .wrap::-webkit-scrollbar{display:none}nav b{font-size:18px;margin-right:6px;flex:none}nav a{font-size:14px;white-space:nowrap;flex:none}.controls{display:flex;flex-direction:column;align-items:center;gap:10px;margin:14px 0 6px}.controls .hud,.controls .heard{position:static;max-width:100%}.controls .hud{justify-content:center}.overlay h1{font-size:clamp(30px,8vw,42px)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .lnote{color:var(--soft);max-width:60ch;margin:0 0 18px}.certs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}.cert{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--bg2)}.cert small{color:var(--cyan);font-weight:600}.cert h3{margin:6px 0 10px;font-size:1.05rem}.cert .st{font-size:.8rem;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.08)}.cert .st.on{background:var(--cyan);color:#0e0b14;font-weight:700}
+.iv{position:fixed;max-width:480px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:20px;background:var(--bg2);color:var(--ink);padding:24px}.iv::backdrop{background:rgba(9,7,14,.75)}.iv h3{margin:0 0 6px;font-size:22px}.iv p{color:var(--soft);margin:0 0 12px}.iv .x{position:absolute;top:10px;right:14px;background:none;border:0;color:var(--soft);font-size:24px;cursor:pointer}.iv .log{max-height:min(46vh,340px);overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin:0 0 12px;padding:2px}.iv .m{padding:10px 14px;border-radius:14px;max-width:88%;line-height:1.45}.iv .m.ai{background:rgba(255,255,255,.06);align-self:flex-start}.iv .m.me{background:var(--cyan);color:#0e0b14;align-self:flex-end}.iv .m.wait{opacity:.6}.iv .row{display:flex;gap:8px;align-items:center}.iv input{flex:1;min-width:0;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:16px Inter,sans-serif}.iv .talk{min-width:120px}.iv .talk[aria-pressed=true]{background:var(--cyan);color:#0e0b14}.iv small{display:block;color:var(--soft);margin-top:12px}.iv label.sp{display:flex;gap:6px;align-items:center;color:var(--soft);font-size:14px;margin-top:10px}#ivMsg:empty{display:none}#ivMsg{color:var(--cyan);margin:8px 0 0}
 </style>
 </head>
 <body>
@@ -124,8 +125,69 @@ footer{padding:28px 0;font-size:14px;color:var(--soft);border-top:1px solid var(
   <p class="note" id="note"></p>
 </div></section>
 
+<dialog id="ivDlg" class="iv" aria-labelledby="ivTitle">
+  <form method="dialog"><button class="x" aria-label="Close">&times;</button></form>
+  <h3 id="ivTitle">Interview my AI</h3>
+  <p>Ask about my work, projects or career. An AI I built answers out loud in a few sentences.</p>
+  <div class="log" id="ivLog" aria-live="polite"></div>
+  <div class="row">
+    <button class="btn main talk" type="button" id="ivTalk" aria-pressed="false">Tap to talk</button>
+    <input id="ivText" maxlength="300" placeholder="Or type a question" aria-label="Type a question" autocomplete="off">
+    <button class="btn" type="button" id="ivSend">Ask</button>
+  </div>
+  <p id="ivMsg" role="status"></p>
+  <label class="sp"><input type="checkbox" id="ivSpeak" checked style="flex:none;min-height:0;width:auto"> Read answers aloud</label>
+  <small>Speech is handled by your browser. Your questions go to my assistant only to answer them. It's an AI, so check anything important with me on LinkedIn.</small>
+</dialog>
 <footer><div class="wrap">Built with Three.js. All page content comes from data.json.</div></footer>
 
+<script>
+// "Interview me": browser speech in and out, answers from my Cloudflare Worker.
+// Shown only when data.json has interview.server set to the Worker's https address.
+function setupInterview(server,greeting){
+  server=server.replace(/\/$/,'');
+  const get=id=>document.getElementById(id),dlg=get('ivDlg'),log=get('ivLog'),msg=t=>{get('ivMsg').textContent=t||''};
+  const Rec=window.SpeechRecognition||window.webkitSpeechRecognition,synth=window.speechSynthesis;
+  const hist=[];let rec=null,busy=false,started=false;
+  const add=(cls,t)=>{const d=document.createElement('div');d.className='m '+cls;d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight;return d};
+  const pickVoice=()=>{const v=synth?synth.getVoices():[];return v.find(x=>/en-IN/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang))||null};
+  const say=t=>{if(!synth||!get('ivSpeak').checked)return;synth.cancel();const u=new SpeechSynthesisUtterance(t);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}u.rate=1.02;synth.speak(u)};
+  const stopRec=()=>{if(rec){try{rec.stop()}catch(_){}}};
+  async function askAI(q){
+    q=q.replace(/\s+/g,' ').trim();if(!q||busy)return;
+    if(q.length>300){msg('Please keep your question under 300 characters.');return}
+    busy=true;msg('');add('me',q);hist.push({role:'user',content:q});
+    const wait=add('ai wait','Thinking...');
+    try{
+      const r=await fetch(server+'/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({messages:hist.slice(-6)})});
+      const b=await r.json().catch(()=>({}));
+      if(!r.ok||!b.answer){hist.pop();throw new Error(b.error||'That did not work. Please try again.')}
+      wait.classList.remove('wait');wait.textContent=b.answer;hist.push({role:'assistant',content:b.answer});say(b.answer);
+    }catch(e){wait.remove();msg(e.message);say(e.message)}
+    finally{busy=false;log.scrollTop=log.scrollHeight}
+  }
+  get('ivSend').onclick=()=>{const t=get('ivText');askAI(t.value);t.value=''};
+  get('ivText').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();get('ivSend').click()}});
+  const talk=get('ivTalk');
+  if(!Rec){talk.hidden=true;get('ivText').placeholder='Type a question'}
+  talk.onclick=()=>{
+    if(rec){stopRec();return}
+    if(synth)synth.cancel();
+    rec=new Rec();rec.lang=navigator.language&&/^en/i.test(navigator.language)?navigator.language:'en-US';rec.interimResults=true;rec.continuous=false;
+    let final='';const live=get('ivText');
+    rec.onresult=e=>{let t='';for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)final+=e.results[i][0].transcript;else t+=e.results[i][0].transcript}live.value=(final+t).trim()};
+    rec.onerror=e=>{msg(e.error==='not-allowed'||e.error==='service-not-allowed'?'The microphone is blocked here. You can type instead.':e.error==='no-speech'?'I didn\'t catch that. Try again or type.':'Voice input stopped. You can type instead.')};
+    rec.onend=()=>{rec=null;talk.setAttribute('aria-pressed','false');talk.textContent='Tap to talk';const q=(final||'').trim();if(q){live.value='';askAI(q)}};
+    try{rec.start();talk.setAttribute('aria-pressed','true');talk.textContent='Listening...';msg('')}catch(_){rec=null;msg('Voice input is not available here. You can type instead.')}
+  };
+  document.querySelectorAll('[data-iv]').forEach(b=>b.addEventListener('click',()=>{
+    const m=get('mic');if(m&&m.getAttribute('aria-pressed')==='true')m.click(); // free the mic from the code word listener
+    msg('');dlg.showModal();
+    if(!started){started=true;add('ai',greeting);say(greeting)}
+  }));
+  dlg.addEventListener('close',()=>{stopRec();if(synth)synth.cancel()});
+}
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
@@ -155,11 +217,15 @@ function render(d){
   if(c.linkedin)links.push(`<a class="btn main" href="${esc(c.linkedin)}">LinkedIn</a>`);
   if(c.email)links.push(`<span class="btn">${esc(c.email)}</span>`);
   if(c.github)links.push(`<a class="btn" href="${esc(c.github)}">GitHub</a>`);
+  const iv=d.interview||{},ivBtn='<button class="btn main" type="button" data-iv>Interview me</button>';
+  if(iv.server)links.unshift(ivBtn);
   $('contactList').innerHTML=links.join('');
   const hl=['<a class="btn main" href="#projects">See projects</a>'];
+  if(iv.server)hl.unshift(ivBtn);
   if(c.linkedin)hl.push(`<a class="btn" href="${esc(c.linkedin)}">LinkedIn</a>`);
   if(c.github)hl.push(`<a class="btn" href="${esc(c.github)}">GitHub</a>`);
   $('heroLinks').innerHTML=hl.join('');
+  if(iv.server)setupInterview(iv.server,iv.greeting||"Hi, I'm an AI assistant Sathish built, not Sathish himself. Ask me about his work, his voice AI projects, his career, or the roles he's looking for.");
   if(d.hero&&d.hero.image){const im=new Image();im.alt=d.hero.alt||d.name;im.onload=()=>$('me').appendChild(im);im.src=d.hero.image}
   $('note').textContent=d.sampleNote||'';
   const words=d.rotating||[];let i=0;
