@@ -1,0 +1,27 @@
+name = "interview-me"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Free open models on Cloudflare (10,000 Neurons a day on the free plan). No API key needed.
+[ai]
+binding = "AI"
+
+[[durable_objects.bindings]]
+name = "GUARD"
+class_name = "Guard"
+
+# SQLite-backed Durable Objects are the kind the Workers Free plan supports.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Guard"]
+
+[vars]
+ALLOWED_ORIGIN = "https://sathish-26-ai.github.io"   # comma-separated; only these sites can ask
+PER_IP_WINDOW_MINUTES = "10"
+PER_IP_PER_WINDOW = "12"      # questions per visitor every 10 minutes
+PER_IP_PER_DAY = "40"         # questions per visitor per day
+DAILY_CAP = "300"             # questions for the whole site per day (keeps inside the free Neurons)
+MAX_QUESTION_CHARS = "300"
+MAX_HISTORY_MESSAGES = "6"
+MAX_ANSWER_TOKENS = "300"
+# MODEL = "@cf/google/gemma-4-26b-a4b-it"   # default; uncomment to switch models

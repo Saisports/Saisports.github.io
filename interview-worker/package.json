@@ -1,0 +1,14 @@
+{
+  "name": "interview-me-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "bundle": "wrangler deploy --dry-run --outdir dist-tmp && cp dist-tmp/index.js dist/interview-me.js && rm -rf dist-tmp",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
+  }
+}

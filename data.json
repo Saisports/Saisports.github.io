@@ -171,5 +171,9 @@
       }
     ]
   },
-  "learningNote": "17 licenses and certifications on LinkedIn so far, most of them LinkedIn Learning courses, and the list keeps growing."
+  "learningNote": "17 licenses and certifications on LinkedIn so far, most of them LinkedIn Learning courses, and the list keeps growing.",
+  "interview": {
+    "server": "",
+    "_note": "Put the Interview me Worker's https address here (like https://interview-me.YOUR-SUBDOMAIN.workers.dev) to show the button. Empty keeps it hidden."
+  }
 }
