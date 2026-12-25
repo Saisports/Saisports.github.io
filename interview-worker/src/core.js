@@ -6,7 +6,7 @@ export const settings = (env) => ({
   perIpWindowMin: num(env.PER_IP_WINDOW_MINUTES, 10),
   perIpPerWindow: num(env.PER_IP_PER_WINDOW, 12),
   perIpPerDay: num(env.PER_IP_PER_DAY, 40),
-  dailyCap: num(env.DAILY_CAP, 110),
+  dailyCap: num(env.DAILY_CAP, 70),
   maxQuestionChars: num(env.MAX_QUESTION_CHARS, 300),
   maxHistory: num(env.MAX_HISTORY_MESSAGES, 6),
   maxAnswerTokens: num(env.MAX_ANSWER_TOKENS, 160),
@@ -93,4 +93,44 @@ export async function hashVisitor(ip, day, salt = "") {
   const data = new TextEncoder().encode(`${salt}|${day}|${ip}`);
   const buf = await crypto.subtle.digest("SHA-256", data);
   return [...new Uint8Array(buf)].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// ---- Natural voice (Deepgram Aura on Workers AI). Charged per character, so a daily character budget
+// keeps it inside the free allowance; past it, the page falls back to the browser's own voice. ----
+export const ttsSettings = (env) => ({
+  on: (env.TTS || "on") === "on",
+  model: env.TTS_MODEL || "@cf/deepgram/aura-1",
+  speaker: env.TTS_SPEAKER || "athena",
+  charsPerDay: num(env.TTS_CHARS_PER_DAY, 3000),
+  charsPerVisitorDay: num(env.TTS_CHARS_PER_VISITOR_DAY, 800),
+  maxChars: num(env.TTS_MAX_CHARS, 500),
+});
+
+// Counts characters spoken per day, site-wide and per visitor. Returns true if this answer may be spoken.
+export async function ttsAllow(store, { visitor, chars, now, s }) {
+  if (chars > s.maxChars) return false;
+  const day = new Date(now).toISOString().slice(0, 10);
+  if ((await store.get("day")) !== day) {
+    const keep = await store.list({ prefix: "greet:" }); // the cached greeting survives the daily reset
+    await store.deleteAll();
+    for (const [k, v] of keep) await store.put(k, v);
+    await store.put("day", day);
+  }
+  const total = (await store.get("chars")) || 0, mine = (await store.get("v:" + visitor)) || 0;
+  if (total + chars > s.charsPerDay || mine + chars > s.charsPerVisitorDay) return false;
+  await store.put("chars", total + chars);
+  await store.put("v:" + visitor, mine + chars);
+  return true;
+}
+
+export function toBase64(bytes) {
+  const u8 = new Uint8Array(bytes);
+  let bin = "";
+  for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+export async function sha256hex(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }

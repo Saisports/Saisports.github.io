@@ -55,3 +55,22 @@ test("visitor hash hides the IP and changes daily", async () => {
   assert.notEqual(a, await hashVisitor("1.2.3.4", "2026-12-26"));
   assert.deepEqual(allowedOrigins({ ALLOWED_ORIGIN: "https://a.io, http://localhost:8000" }), ["https://a.io", "http://localhost:8000"]);
 });
+
+import { ttsSettings, ttsAllow, toBase64 } from "../src/core.js";
+test("tts budget: per visitor, per day, keeps the greeting across days", async () => {
+  const m = new Map();
+  const st = { get: async (k) => m.get(k), put: async (k, v) => void m.set(k, v), deleteAll: async () => m.clear(),
+    list: async ({ prefix }) => new Map([...m].filter(([k]) => k.startsWith(prefix))) };
+  const s = { ...ttsSettings({}), charsPerDay: 1000, charsPerVisitorDay: 600, maxChars: 500 };
+  const t0 = Date.UTC(2026, 11, 25, 4, 0, 0);
+  assert.equal(await ttsAllow(st, { visitor: "a", chars: 501, now: t0, s }), false);
+  assert.equal(await ttsAllow(st, { visitor: "a", chars: 400, now: t0, s }), true);
+  assert.equal(await ttsAllow(st, { visitor: "a", chars: 300, now: t0, s }), false); // visitor over 600
+  assert.equal(await ttsAllow(st, { visitor: "b", chars: 500, now: t0, s }), true);
+  assert.equal(await ttsAllow(st, { visitor: "c", chars: 200, now: t0, s }), false); // site over 1000
+  m.set("greet:x", "AAAA");
+  assert.equal(await ttsAllow(st, { visitor: "c", chars: 200, now: t0 + 86400000, s }), true); // new day
+  assert.equal(m.get("greet:x"), "AAAA");
+  assert.equal(ttsSettings({}).speaker, "athena");
+  assert.equal(toBase64(new TextEncoder().encode("hi")), "aGk=");
+});
