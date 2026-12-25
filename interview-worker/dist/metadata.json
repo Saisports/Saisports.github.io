@@ -34,7 +34,7 @@
     {
       "type": "plain_text",
       "name": "DAILY_CAP",
-      "text": "110"
+      "text": "70"
     },
     {
       "type": "plain_text",
@@ -55,6 +55,36 @@
       "type": "plain_text",
       "name": "MODEL",
       "text": "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    },
+    {
+      "type": "plain_text",
+      "name": "TTS",
+      "text": "on"
+    },
+    {
+      "type": "plain_text",
+      "name": "TTS_MODEL",
+      "text": "@cf/deepgram/aura-1"
+    },
+    {
+      "type": "plain_text",
+      "name": "TTS_SPEAKER",
+      "text": "athena"
+    },
+    {
+      "type": "plain_text",
+      "name": "TTS_CHARS_PER_DAY",
+      "text": "3000"
+    },
+    {
+      "type": "plain_text",
+      "name": "TTS_CHARS_PER_VISITOR_DAY",
+      "text": "800"
+    },
+    {
+      "type": "plain_text",
+      "name": "TTS_MAX_CHARS",
+      "text": "500"
     }
   ],
   "migrations": {
@@ -62,5 +92,8 @@
     "new_sqlite_classes": [
       "Guard"
     ]
-  }
+  },
+  "keep_bindings": [
+    "secret_text"
+  ]
 }

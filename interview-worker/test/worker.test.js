@@ -61,3 +61,22 @@ test("worker answers from allowed origin and enforces limits", { timeout: 90000 
   const health = await (await fetch(base + "/health")).json();
   assert.equal(health.ok, true);
 });
+
+test("natural voice: answers come with audio until the daily budget runs out", { timeout: 90000 }, async (t) => {
+  const base = await startDev(t, 8794, "echo", ["--var", "TEST_TTS:fake", "--var", "TTS_CHARS_PER_DAY:120"]);
+  const askV = (q) => fetch(base + "/ask", { method: "POST", headers: { "content-type": "application/json", Origin: SITE },
+    body: JSON.stringify({ messages: [{ role: "user", content: q }], voice: true }) }).then((r) => r.json());
+  const g = await fetch(base + "/greeting.mp3");
+  assert.equal(g.status, 200);
+  assert.equal(g.headers.get("content-type"), "audio/mpeg");
+  const a1 = await askV("What does Sathish do?");
+  assert.ok(a1.answer && a1.audio, "first answer has audio");
+  const a2 = await askV("And his projects?");
+  assert.ok(a2.answer && a2.audio, "second answer has audio");
+  const a3 = await askV("And his career so far, in full?");
+  assert.ok(a3.answer && !a3.audio, "over the budget: text only, the page uses the browser voice");
+  const plain = await (await fetch(base + "/ask", { method: "POST", headers: { "content-type": "application/json", Origin: SITE },
+    body: JSON.stringify({ messages: [{ role: "user", content: "hi" }] }) })).json();
+  assert.equal(plain.audio, undefined);
+});
+

@@ -4,7 +4,8 @@
 // returns a short answer about Sathish. No API keys: Workers AI is a binding.
 import { DurableObject } from "cloudflare:workers";
 import { SYSTEM_PROMPT, GREETING } from "./prompt.js";
-import { settings, allowedOrigins, cleanMessages, answerText, admit, limitMessage, hashVisitor } from "./core.js";
+import { settings, allowedOrigins, cleanMessages, answerText, admit, limitMessage, hashVisitor,
+  ttsSettings, ttsAllow, toBase64, sha256hex } from "./core.js";
 
 // Gemma 4 can spend its whole answer on reasoning and return nothing, so Llama 3.3 70B is the default.
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
@@ -14,6 +15,33 @@ const FALLBACK_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast";
 export class Guard extends DurableObject {
   async admit(visitor, s) {
     return admit(this.ctx.storage, visitor, Date.now(), s);
+  }
+  // The "tts" instance counts spoken characters and keeps the greeting's audio.
+  async ttsAllow(args) { return ttsAllow(this.ctx.storage, { ...args, now: Date.now() }); }
+  async getGreeting(key) { return this.ctx.storage.get("greet:" + key); }
+  async putGreeting(key, b64) { await this.ctx.storage.put("greet:" + key, b64); }
+}
+
+// Natural voice: Deepgram Aura on Workers AI. Returns base64 MP3, or null (the page then uses the browser voice).
+async function speak(env, text) {
+  const t = ttsSettings(env);
+  if (env.TEST_TTS === "fake") return toBase64(new TextEncoder().encode("ID3fake-mp3:" + text.slice(0, 20))); // local tests only
+  const out = await env.AI.run(t.model, { text, speaker: t.speaker, encoding: "mp3" });
+  const buf = out instanceof ReadableStream ? await new Response(out).arrayBuffer()
+    : out && out.audio ? Uint8Array.from(atob(out.audio), (c) => c.charCodeAt(0)).buffer
+    : out instanceof ArrayBuffer ? out : null;
+  return buf && buf.byteLength > 100 ? toBase64(buf) : null;
+}
+
+async function spokenAnswer(env, text, visitor) {
+  const t = ttsSettings(env);
+  if (!t.on) return null;
+  try {
+    const ok = await env.GUARD.get(env.GUARD.idFromName("tts")).ttsAllow({ visitor, chars: text.length, s: t });
+    return ok ? await speak(env, text) : null;
+  } catch (err) {
+    console.log("tts failed", String(err));
+    return null;
   }
 }
 
@@ -57,6 +85,18 @@ export default {
 
     if (request.method === "OPTIONS") return new Response(null, { status: okOrigin ? 204 : 403, headers });
     if (url.pathname === "/health") return Response.json({ ok: true, greeting: GREETING }, { headers });
+    if (url.pathname === "/greeting.mp3") {
+      // Same text every time, so it's made once and kept: no daily cost after the first visit.
+      const t = ttsSettings(env), key = (await sha256hex(t.model + t.speaker + GREETING)).slice(0, 16);
+      const stub = env.GUARD.get(env.GUARD.idFromName("tts"));
+      let b64 = await stub.getGreeting(key);
+      if (!b64 && t.on) {
+        try { b64 = await speak(env, GREETING); if (b64) await stub.putGreeting(key, b64); } catch (e) { console.log("greeting tts failed", String(e)); }
+      }
+      if (!b64) return new Response("No audio", { status: 404, headers });
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      return new Response(bytes, { headers: { ...headers, "content-type": "audio/mpeg", "cache-control": "public, max-age=86400" } });
+    }
     if (url.pathname !== "/ask") return new Response("Not found", { status: 404 });
     if (request.method !== "POST") return new Response("Use POST", { status: 405, headers });
     // Browsers always send Origin on a cross-site POST, so this keeps other sites from using the line.
@@ -78,7 +118,8 @@ export default {
     try {
       const answer = await ask(env, clean.messages, s);
       if (!answer) throw new Error("empty answer");
-      return Response.json({ answer }, { headers });
+      const audio = body.voice === true ? await spokenAnswer(env, answer, visitor) : null;
+      return Response.json(audio ? { answer, audio } : { answer }, { headers });
     } catch (err) {
       console.log("ask failed", String(err));
       return Response.json(

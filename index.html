@@ -159,7 +159,14 @@ function setupInterview(server,greeting){
   const pickVoice=()=>{loadVoices();const usgb=voices.filter(x=>/^en[-_](US|GB|AU|IE|CA)$/i.test(x.lang));
     for(const re of CALM){const f=usgb.filter(x=>re.test(x.name));const local=f.find(x=>x.localService);if(local||f[0])return local||f[0]}
     return usgb.find(x=>/female/i.test(x.name))||usgb.find(x=>/^en[-_](US|GB)$/i.test(x.lang))||null};
-  const say=t=>{if(!synth||!get('ivSpeak').checked)return;synth.cancel();const u=new SpeechSynthesisUtterance(t);const v=pickVoice();u.lang='en-US';if(v){u.voice=v;u.lang=v.lang}u.rate=0.9;u.pitch=0.95;u.volume=0.9;get('ivVoice').textContent=v?'Voice: '+v.name:'';synth.speak(u)};
+  const sayBrowser=t=>{if(!synth||!get('ivSpeak').checked)return;synth.cancel();const u=new SpeechSynthesisUtterance(t);const v=pickVoice();u.lang='en-US';if(v){u.voice=v;u.lang=v.lang}u.rate=0.9;u.pitch=0.95;u.volume=0.9;get('ivVoice').textContent=v?'Voice: '+v.name:'';synth.speak(u)};
+  // Natural voice first: MP3 from the Worker (Deepgram Aura). If there's none or it won't play, the browser voice reads it.
+  let player=null;
+  const stopAudio=()=>{if(player){player.pause();player.src='';player=null}};
+  const playAudio=(src,t)=>{if(!get('ivSpeak').checked)return;if(synth)synth.cancel();stopAudio();
+    const a=new Audio(src);player=a;a.onerror=()=>{if(player===a){player=null;sayBrowser(t)}};
+    a.play().then(()=>{get('ivVoice').textContent='Voice: Athena (natural)'}).catch(()=>{if(player===a){player=null;sayBrowser(t)}})};
+  const say=(t,b64)=>{if(b64)playAudio('data:audio/mpeg;base64,'+b64,t);else{stopAudio();sayBrowser(t)}};
   const stopRec=()=>{if(rec){try{rec.stop()}catch(_){}}};
   async function askAI(q){
     q=q.replace(/\s+/g,' ').trim();if(!q||busy)return;
@@ -167,10 +174,10 @@ function setupInterview(server,greeting){
     busy=true;msg('');add('me',q);hist.push({role:'user',content:q});
     const wait=add('ai wait','Thinking...');
     try{
-      const r=await fetch(server+'/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({messages:hist.slice(-6)})});
+      const r=await fetch(server+'/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({messages:hist.slice(-6),voice:get('ivSpeak').checked})});
       const b=await r.json().catch(()=>({}));
       if(!r.ok||!b.answer){hist.pop();throw new Error(b.error||'That did not work. Please try again.')}
-      wait.classList.remove('wait');wait.textContent=b.answer;hist.push({role:'assistant',content:b.answer});say(b.answer);
+      wait.classList.remove('wait');wait.textContent=b.answer;hist.push({role:'assistant',content:b.answer});say(b.answer,b.audio);
     }catch(e){wait.remove();msg(e.message);say(e.message)}
     finally{busy=false;log.scrollTop=log.scrollHeight}
   }
@@ -180,7 +187,7 @@ function setupInterview(server,greeting){
   if(!Rec){talk.hidden=true;get('ivText').placeholder='Type a question'}
   talk.onclick=()=>{
     if(rec){stopRec();return}
-    if(synth)synth.cancel();
+    if(synth)synth.cancel();stopAudio();
     rec=new Rec();rec.lang=navigator.language&&/^en/i.test(navigator.language)?navigator.language:'en-US';rec.interimResults=true;rec.continuous=false;
     let final='';const live=get('ivText');
     rec.onresult=e=>{let t='';for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)final+=e.results[i][0].transcript;else t+=e.results[i][0].transcript}live.value=(final+t).trim()};
@@ -191,9 +198,9 @@ function setupInterview(server,greeting){
   document.querySelectorAll('[data-iv]').forEach(b=>b.addEventListener('click',()=>{
     const m=get('mic');if(m&&m.getAttribute('aria-pressed')==='true')m.click(); // free the mic from the code word listener
     msg('');dlg.showModal();
-    if(!started){started=true;add('ai',greeting);if(synth&&!synth.getVoices().length)setTimeout(()=>say(greeting),400);else say(greeting)}
+    if(!started){started=true;add('ai',greeting);playAudio(server+'/greeting.mp3',greeting)}
   }));
-  dlg.addEventListener('close',()=>{stopRec();if(synth)synth.cancel()});
+  dlg.addEventListener('close',()=>{stopRec();stopAudio();if(synth)synth.cancel()});
 }
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>

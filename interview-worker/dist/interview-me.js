@@ -176,7 +176,7 @@ var settings = /* @__PURE__ */ __name((env) => ({
   perIpWindowMin: num(env.PER_IP_WINDOW_MINUTES, 10),
   perIpPerWindow: num(env.PER_IP_PER_WINDOW, 12),
   perIpPerDay: num(env.PER_IP_PER_DAY, 40),
-  dailyCap: num(env.DAILY_CAP, 110),
+  dailyCap: num(env.DAILY_CAP, 70),
   maxQuestionChars: num(env.MAX_QUESTION_CHARS, 300),
   maxHistory: num(env.MAX_HISTORY_MESSAGES, 6),
   maxAnswerTokens: num(env.MAX_ANSWER_TOKENS, 160)
@@ -246,6 +246,42 @@ async function hashVisitor(ip, day, salt = "") {
   return [...new Uint8Array(buf)].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 __name(hashVisitor, "hashVisitor");
+var ttsSettings = /* @__PURE__ */ __name((env) => ({
+  on: (env.TTS || "on") === "on",
+  model: env.TTS_MODEL || "@cf/deepgram/aura-1",
+  speaker: env.TTS_SPEAKER || "athena",
+  charsPerDay: num(env.TTS_CHARS_PER_DAY, 3e3),
+  charsPerVisitorDay: num(env.TTS_CHARS_PER_VISITOR_DAY, 800),
+  maxChars: num(env.TTS_MAX_CHARS, 500)
+}), "ttsSettings");
+async function ttsAllow(store, { visitor, chars, now, s }) {
+  if (chars > s.maxChars) return false;
+  const day = new Date(now).toISOString().slice(0, 10);
+  if (await store.get("day") !== day) {
+    const keep = await store.list({ prefix: "greet:" });
+    await store.deleteAll();
+    for (const [k, v] of keep) await store.put(k, v);
+    await store.put("day", day);
+  }
+  const total = await store.get("chars") || 0, mine = await store.get("v:" + visitor) || 0;
+  if (total + chars > s.charsPerDay || mine + chars > s.charsPerVisitorDay) return false;
+  await store.put("chars", total + chars);
+  await store.put("v:" + visitor, mine + chars);
+  return true;
+}
+__name(ttsAllow, "ttsAllow");
+function toBase64(bytes) {
+  const u8 = new Uint8Array(bytes);
+  let bin = "";
+  for (let i = 0; i < u8.length; i += 32768) bin += String.fromCharCode(...u8.subarray(i, i + 32768));
+  return btoa(bin);
+}
+__name(toBase64, "toBase64");
+async function sha256hex(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+__name(sha256hex, "sha256hex");
 
 // src/index.js
 var MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
@@ -257,7 +293,37 @@ var Guard = class extends DurableObject {
   async admit(visitor, s) {
     return admit(this.ctx.storage, visitor, Date.now(), s);
   }
+  // The "tts" instance counts spoken characters and keeps the greeting's audio.
+  async ttsAllow(args) {
+    return ttsAllow(this.ctx.storage, { ...args, now: Date.now() });
+  }
+  async getGreeting(key) {
+    return this.ctx.storage.get("greet:" + key);
+  }
+  async putGreeting(key, b64) {
+    await this.ctx.storage.put("greet:" + key, b64);
+  }
 };
+async function speak(env, text) {
+  const t = ttsSettings(env);
+  if (env.TEST_TTS === "fake") return toBase64(new TextEncoder().encode("ID3fake-mp3:" + text.slice(0, 20)));
+  const out = await env.AI.run(t.model, { text, speaker: t.speaker, encoding: "mp3" });
+  const buf = out instanceof ReadableStream ? await new Response(out).arrayBuffer() : out && out.audio ? Uint8Array.from(atob(out.audio), (c) => c.charCodeAt(0)).buffer : out instanceof ArrayBuffer ? out : null;
+  return buf && buf.byteLength > 100 ? toBase64(buf) : null;
+}
+__name(speak, "speak");
+async function spokenAnswer(env, text, visitor) {
+  const t = ttsSettings(env);
+  if (!t.on) return null;
+  try {
+    const ok = await env.GUARD.get(env.GUARD.idFromName("tts")).ttsAllow({ visitor, chars: text.length, s: t });
+    return ok ? await speak(env, text) : null;
+  } catch (err) {
+    console.log("tts failed", String(err));
+    return null;
+  }
+}
+__name(spokenAnswer, "spokenAnswer");
 var cors = /* @__PURE__ */ __name((origin) => ({
   "Access-Control-Allow-Origin": origin,
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -293,6 +359,22 @@ var index_default = {
     const headers = okOrigin ? cors(origin) : {};
     if (request.method === "OPTIONS") return new Response(null, { status: okOrigin ? 204 : 403, headers });
     if (url.pathname === "/health") return Response.json({ ok: true, greeting: GREETING }, { headers });
+    if (url.pathname === "/greeting.mp3") {
+      const t = ttsSettings(env), key = (await sha256hex(t.model + t.speaker + GREETING)).slice(0, 16);
+      const stub = env.GUARD.get(env.GUARD.idFromName("tts"));
+      let b64 = await stub.getGreeting(key);
+      if (!b64 && t.on) {
+        try {
+          b64 = await speak(env, GREETING);
+          if (b64) await stub.putGreeting(key, b64);
+        } catch (e) {
+          console.log("greeting tts failed", String(e));
+        }
+      }
+      if (!b64) return new Response("No audio", { status: 404, headers });
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      return new Response(bytes, { headers: { ...headers, "content-type": "audio/mpeg", "cache-control": "public, max-age=86400" } });
+    }
     if (url.pathname !== "/ask") return new Response("Not found", { status: 404 });
     if (request.method !== "POST") return new Response("Use POST", { status: 405, headers });
     if (!okOrigin) return Response.json({ error: "Not allowed from this site." }, { status: 403 });
@@ -314,7 +396,8 @@ var index_default = {
     try {
       const answer = await ask(env, clean.messages, s);
       if (!answer) throw new Error("empty answer");
-      return Response.json({ answer }, { headers });
+      const audio = body.voice === true ? await spokenAnswer(env, answer, visitor) : null;
+      return Response.json(audio ? { answer, audio } : { answer }, { headers });
     } catch (err) {
       console.log("ask failed", String(err));
       return Response.json(
