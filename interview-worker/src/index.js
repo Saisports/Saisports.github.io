@@ -7,7 +7,7 @@ import { SYSTEM_PROMPT, GREETING } from "./prompt.js";
 import { settings, allowedOrigins, cleanMessages, answerText, admit, limitMessage, hashVisitor,
   twinSettings, normalPhone, cleanName, randomId, twinRequest, twinDecide, twinStatus, twinLeads, twinMessage,
   vapiToken, sha256hex } from "./core.js";
-import ADMIN_PAGE from "./admin.html";
+import ADMIN_PAGE from "./admin-page.js";
 
 // Gemma 4 can spend its whole answer on reasoning and return nothing, so Llama 3.3 70B is the default.
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";

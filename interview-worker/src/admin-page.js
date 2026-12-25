@@ -1,4 +1,5 @@
-<!doctype html>
+// Sathish's admin page for AI twin requests, kept as a string so the Worker builds to one file.
+export default String.raw`<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -75,3 +76,4 @@ show();
 </script>
 </body>
 </html>
+`;
