@@ -150,8 +150,13 @@ function setupInterview(server,greeting){
   const Rec=window.SpeechRecognition||window.webkitSpeechRecognition,synth=window.speechSynthesis;
   const hist=[];let rec=null,busy=false,started=false;
   const add=(cls,t)=>{const d=document.createElement('div');d.className='m '+cls;d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight;return d};
-  const pickVoice=()=>{const v=synth?synth.getVoices():[];return v.find(x=>/en-IN/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang))||null};
-  const say=t=>{if(!synth||!get('ivSpeak').checked)return;synth.cancel();const u=new SpeechSynthesisUtterance(t);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}u.rate=1.02;synth.speak(u)};
+  // Calm female voice: a soft US or UK English voice (Edge "Natural", Google UK English Female, Apple Samantha),
+  // never picked by an Indian-English locale; then any US or UK voice, then any English one.
+  let voices=[];const loadVoices=()=>{voices=synth?synth.getVoices():[]};
+  if(synth){loadVoices();synth.addEventListener&&synth.addEventListener('voiceschanged',loadVoices)}
+  const CALM=[/(Aria|Jenny|Ava|Emma|Michelle|Sonia|Libby|Maisie).*Natural/i,/Google UK English Female/i,/Samantha|Karen|Moira|Serena|Kate|Allison|Susan/i,/Zira|Hazel/i,/Google US English/i];
+  const pickVoice=()=>{const usgb=voices.filter(x=>/^en[-_](US|GB)/i.test(x.lang));for(const re of CALM){const f=usgb.find(x=>re.test(x.name));if(f)return f}return usgb.find(x=>/female/i.test(x.name))||usgb[0]||voices.find(x=>/^en/i.test(x.lang))||null};
+  const say=t=>{if(!synth||!get('ivSpeak').checked)return;synth.cancel();const u=new SpeechSynthesisUtterance(t);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}u.lang=u.lang||'en-US';u.rate=0.9;u.pitch=0.95;u.volume=0.9;synth.speak(u)};
   const stopRec=()=>{if(rec){try{rec.stop()}catch(_){}}};
   async function askAI(q){
     q=q.replace(/\s+/g,' ').trim();if(!q||busy)return;

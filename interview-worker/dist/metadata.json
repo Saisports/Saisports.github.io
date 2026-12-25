@@ -2,16 +2,65 @@
   "main_module": "interview-me.js",
   "compatibility_date": "2026-11-01",
   "bindings": [
-    { "type": "ai", "name": "AI" },
-    { "type": "durable_object_namespace", "name": "GUARD", "class_name": "Guard" },
-    { "type": "plain_text", "name": "ALLOWED_ORIGIN", "text": "https://sathish-26-ai.github.io" },
-    { "type": "plain_text", "name": "PER_IP_WINDOW_MINUTES", "text": "10" },
-    { "type": "plain_text", "name": "PER_IP_PER_WINDOW", "text": "12" },
-    { "type": "plain_text", "name": "PER_IP_PER_DAY", "text": "40" },
-    { "type": "plain_text", "name": "DAILY_CAP", "text": "300" },
-    { "type": "plain_text", "name": "MAX_QUESTION_CHARS", "text": "300" },
-    { "type": "plain_text", "name": "MAX_HISTORY_MESSAGES", "text": "6" },
-    { "type": "plain_text", "name": "MAX_ANSWER_TOKENS", "text": "300" }
+    {
+      "type": "ai",
+      "name": "AI"
+    },
+    {
+      "type": "durable_object_namespace",
+      "name": "GUARD",
+      "class_name": "Guard"
+    },
+    {
+      "type": "plain_text",
+      "name": "ALLOWED_ORIGIN",
+      "text": "https://sathish-26-ai.github.io"
+    },
+    {
+      "type": "plain_text",
+      "name": "PER_IP_WINDOW_MINUTES",
+      "text": "10"
+    },
+    {
+      "type": "plain_text",
+      "name": "PER_IP_PER_WINDOW",
+      "text": "12"
+    },
+    {
+      "type": "plain_text",
+      "name": "PER_IP_PER_DAY",
+      "text": "40"
+    },
+    {
+      "type": "plain_text",
+      "name": "DAILY_CAP",
+      "text": "110"
+    },
+    {
+      "type": "plain_text",
+      "name": "MAX_QUESTION_CHARS",
+      "text": "300"
+    },
+    {
+      "type": "plain_text",
+      "name": "MAX_HISTORY_MESSAGES",
+      "text": "6"
+    },
+    {
+      "type": "plain_text",
+      "name": "MAX_ANSWER_TOKENS",
+      "text": "160"
+    },
+    {
+      "type": "plain_text",
+      "name": "MODEL",
+      "text": "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    }
   ],
-  "migrations": { "new_tag": "v1", "new_sqlite_classes": ["Guard"] }
+  "migrations": {
+    "new_tag": "v1",
+    "new_sqlite_classes": [
+      "Guard"
+    ]
+  }
 }

@@ -9,23 +9,35 @@ import { readFileSync, writeFileSync, rmSync } from "node:fs";
 const dir = new URL("..", import.meta.url).pathname;
 const SITE = "https://sathish-26-ai.github.io";
 
-test("worker answers from allowed origin and enforces limits", { timeout: 90000 }, async (t) => {
+async function startDev(t, port, testAi, extra = []) {
   const conf = readFileSync(dir + "wrangler.toml", "utf8").replace(/\[ai\]\nbinding = "AI"\n/, "")
     .replace(/^main = .*$/m, `main = "${process.env.WORKER_MAIN || "src/index.js"}"`);
-  writeFileSync(dir + "wrangler.test.toml", conf);
-  rmSync("/tmp/iv-test-state", { recursive: true, force: true });
-  const port = 8798;
-  const dev = spawn("npx", ["wrangler", "dev", "-c", "wrangler.test.toml", "--port", String(port), "--ip", "127.0.0.1",
-    "--persist-to", "/tmp/iv-test-state", "--var", "TEST_AI:echo", "--var", "PER_IP_PER_WINDOW:3"],
+  writeFileSync(dir + `wrangler.test-${port}.toml`, conf);
+  const state = `/tmp/iv-test-state-${port}`;
+  rmSync(state, { recursive: true, force: true });
+  const dev = spawn("npx", ["wrangler", "dev", "-c", `wrangler.test-${port}.toml`, "--port", String(port), "--ip", "127.0.0.1",
+    "--persist-to", state, "--var", `TEST_AI:${testAi}`, ...extra],
     { cwd: dir, env: { ...process.env, WRANGLER_SEND_METRICS: "false", NO_PROXY: "127.0.0.1,localhost" }, detached: true });
-  t.after(() => { try { process.kill(-dev.pid); } catch {} rmSync(dir + "wrangler.test.toml", { force: true }); });
+  t.after(() => { try { process.kill(-dev.pid); } catch {} rmSync(dir + `wrangler.test-${port}.toml`, { force: true }); });
   let log = "";
   await new Promise((resolve, reject) => {
     const to = setTimeout(() => reject(new Error("wrangler dev didn't start:\n" + log)), 60000);
     const on = (d) => { log += d; if (/Ready on/.test(log)) { clearTimeout(to); resolve(); } };
     dev.stdout.on("data", on); dev.stderr.on("data", on);
   });
-  const base = `http://127.0.0.1:${port}`;
+  return `http://127.0.0.1:${port}`;
+}
+
+test("an empty answer from the main model falls back to the second model", { timeout: 90000 }, async (t) => {
+  const base = await startDev(t, 8796, "empty-then-fallback");
+  const r = await fetch(base + "/ask", { method: "POST", headers: { "content-type": "application/json", Origin: SITE },
+    body: JSON.stringify({ messages: [{ role: "user", content: "What does Sathish do?" }] }) });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).answer, "Fallback answer.");
+});
+
+test("worker answers from allowed origin and enforces limits", { timeout: 90000 }, async (t) => {
+  const base = await startDev(t, 8798, "echo", ["--var", "PER_IP_PER_WINDOW:3"]);
   const askAs = (origin, messages) => fetch(base + "/ask", { method: "POST",
     headers: { "content-type": "application/json", ...(origin ? { Origin: origin } : {}) }, body: JSON.stringify({ messages }) });
 

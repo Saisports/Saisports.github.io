@@ -6,10 +6,10 @@ export const settings = (env) => ({
   perIpWindowMin: num(env.PER_IP_WINDOW_MINUTES, 10),
   perIpPerWindow: num(env.PER_IP_PER_WINDOW, 12),
   perIpPerDay: num(env.PER_IP_PER_DAY, 40),
-  dailyCap: num(env.DAILY_CAP, 300),
+  dailyCap: num(env.DAILY_CAP, 110),
   maxQuestionChars: num(env.MAX_QUESTION_CHARS, 300),
   maxHistory: num(env.MAX_HISTORY_MESSAGES, 6),
-  maxAnswerTokens: num(env.MAX_ANSWER_TOKENS, 300),
+  maxAnswerTokens: num(env.MAX_ANSWER_TOKENS, 160),
 });
 
 export const allowedOrigins = (env) =>
