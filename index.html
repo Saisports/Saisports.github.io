@@ -137,6 +137,7 @@ footer{padding:28px 0;font-size:14px;color:var(--soft);border-top:1px solid var(
   </div>
   <p id="ivMsg" role="status"></p>
   <label class="sp"><input type="checkbox" id="ivSpeak" checked style="flex:none;min-height:0;width:auto"> Read answers aloud</label>
+  <small id="ivVoice" style="margin-top:6px"></small>
   <small>Speech is handled by your browser. Your questions go to my assistant only to answer them. It's an AI, so check anything important with me on LinkedIn.</small>
 </dialog>
 <footer><div class="wrap">Built with Three.js. All page content comes from data.json.</div></footer>
@@ -150,13 +151,15 @@ function setupInterview(server,greeting){
   const Rec=window.SpeechRecognition||window.webkitSpeechRecognition,synth=window.speechSynthesis;
   const hist=[];let rec=null,busy=false,started=false;
   const add=(cls,t)=>{const d=document.createElement('div');d.className='m '+cls;d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight;return d};
-  // Calm female voice: a soft US or UK English voice (Edge "Natural", Google UK English Female, Apple Samantha),
-  // never picked by an Indian-English locale; then any US or UK voice, then any English one.
+  // Calm female voice, US or UK English, never an Indian-English locale. Local (on-device) voices come first:
+  // Chrome's online Google voices can fail quietly and fall back to the system default voice.
   let voices=[];const loadVoices=()=>{voices=synth?synth.getVoices():[]};
-  if(synth){loadVoices();synth.addEventListener&&synth.addEventListener('voiceschanged',loadVoices)}
-  const CALM=[/(Aria|Jenny|Ava|Emma|Michelle|Sonia|Libby|Maisie).*Natural/i,/Google UK English Female/i,/Samantha|Karen|Moira|Serena|Kate|Allison|Susan/i,/Zira|Hazel/i,/Google US English/i];
-  const pickVoice=()=>{const usgb=voices.filter(x=>/^en[-_](US|GB)/i.test(x.lang));for(const re of CALM){const f=usgb.find(x=>re.test(x.name));if(f)return f}return usgb.find(x=>/female/i.test(x.name))||usgb[0]||voices.find(x=>/^en/i.test(x.lang))||null};
-  const say=t=>{if(!synth||!get('ivSpeak').checked)return;synth.cancel();const u=new SpeechSynthesisUtterance(t);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}u.lang=u.lang||'en-US';u.rate=0.9;u.pitch=0.95;u.volume=0.9;synth.speak(u)};
+  if(synth){loadVoices();if(synth.addEventListener)synth.addEventListener('voiceschanged',loadVoices);else synth.onvoiceschanged=loadVoices}
+  const CALM=[/(Aria|Jenny|Ava|Emma|Michelle|Sonia|Libby|Maisie).*Natural/i,/Samantha|Karen|Moira|Serena|Kate|Allison|Susan|Ava/i,/Zira|Hazel|Catherine/i,/Google UK English Female/i,/Google US English/i];
+  const pickVoice=()=>{loadVoices();const usgb=voices.filter(x=>/^en[-_](US|GB|AU|IE|CA)$/i.test(x.lang));
+    for(const re of CALM){const f=usgb.filter(x=>re.test(x.name));const local=f.find(x=>x.localService);if(local||f[0])return local||f[0]}
+    return usgb.find(x=>/female/i.test(x.name))||usgb.find(x=>/^en[-_](US|GB)$/i.test(x.lang))||null};
+  const say=t=>{if(!synth||!get('ivSpeak').checked)return;synth.cancel();const u=new SpeechSynthesisUtterance(t);const v=pickVoice();u.lang='en-US';if(v){u.voice=v;u.lang=v.lang}u.rate=0.9;u.pitch=0.95;u.volume=0.9;get('ivVoice').textContent=v?'Voice: '+v.name:'';synth.speak(u)};
   const stopRec=()=>{if(rec){try{rec.stop()}catch(_){}}};
   async function askAI(q){
     q=q.replace(/\s+/g,' ').trim();if(!q||busy)return;
@@ -188,7 +191,7 @@ function setupInterview(server,greeting){
   document.querySelectorAll('[data-iv]').forEach(b=>b.addEventListener('click',()=>{
     const m=get('mic');if(m&&m.getAttribute('aria-pressed')==='true')m.click(); // free the mic from the code word listener
     msg('');dlg.showModal();
-    if(!started){started=true;add('ai',greeting);say(greeting)}
+    if(!started){started=true;add('ai',greeting);if(synth&&!synth.getVoices().length)setTimeout(()=>say(greeting),400);else say(greeting)}
   }));
   dlg.addEventListener('close',()=>{stopRec();if(synth)synth.cancel()});
 }
