@@ -55,6 +55,31 @@
       "type": "plain_text",
       "name": "MODEL",
       "text": "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    },
+    {
+      "type": "plain_text",
+      "name": "TWIN_REQUESTS_PER_DAY",
+      "text": "30"
+    },
+    {
+      "type": "plain_text",
+      "name": "TWIN_REQUESTS_PER_VISITOR_DAY",
+      "text": "3"
+    },
+    {
+      "type": "plain_text",
+      "name": "TWIN_APPROVAL_HOURS",
+      "text": "48"
+    },
+    {
+      "type": "plain_text",
+      "name": "TWIN_LEAD_DAYS",
+      "text": "90"
+    },
+    {
+      "type": "plain_text",
+      "name": "VAPI_TWIN_ASSISTANT_ID",
+      "text": "a00ade37-4e97-4c73-ad9b-7c3523282f19"
     }
   ],
   "migrations": {

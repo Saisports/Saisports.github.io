@@ -246,8 +246,105 @@ async function hashVisitor(ip, day, salt = "") {
   return [...new Uint8Array(buf)].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 __name(hashVisitor, "hashVisitor");
+var twinSettings = /* @__PURE__ */ __name((env) => ({
+  requestsPerDay: num(env.TWIN_REQUESTS_PER_DAY, 30),
+  // new numbers for the whole site per day
+  requestsPerVisitorDay: num(env.TWIN_REQUESTS_PER_VISITOR_DAY, 3),
+  approvalHours: num(env.TWIN_APPROVAL_HOURS, 48),
+  // an approval is good for one call within this time
+  leadDays: num(env.TWIN_LEAD_DAYS, 90)
+  // numbers are deleted after this many days
+}), "twinSettings");
+function normalPhone(raw) {
+  let t = String(raw || "").trim().replace(/[\s().-]/g, "");
+  if (t.startsWith("00")) t = "+" + t.slice(2);
+  return /^\+[1-9]\d{7,14}$/.test(t) ? t : "";
+}
+__name(normalPhone, "normalPhone");
+var cleanName = /* @__PURE__ */ __name((n) => String(n || "").replace(/[<>\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 60), "cleanName");
+var randomId = /* @__PURE__ */ __name((bytes = 16) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, "0")).join(""), "randomId");
+var dayOf = /* @__PURE__ */ __name((now) => new Date(now).toISOString().slice(0, 10), "dayOf");
+var bump = /* @__PURE__ */ __name(async (store, key) => {
+  const v = (await store.get(key) || 0) + 1;
+  await store.put(key, v);
+  return v;
+}, "bump");
+async function twinRequest(store, { phone, name, company, visitor, secretHash, id, now, s }) {
+  const day = dayOf(now);
+  if ((await store.get(`t:req:${day}`) || 0) >= s.requestsPerDay) return { ok: false, why: "daily" };
+  if ((await store.get(`t:vreq:${day}:${visitor}`) || 0) >= s.requestsPerVisitorDay) return { ok: false, why: "visitor" };
+  await bump(store, `t:req:${day}`);
+  await bump(store, `t:vreq:${day}:${visitor}`);
+  await store.put(`t:lead:${id}`, { id, phone, name, company, at: new Date(now).toISOString(), status: "pending", secretHash });
+  return { ok: true, id };
+}
+__name(twinRequest, "twinRequest");
+async function twinDecide(store, { id, approve, now, s }) {
+  const lead = await store.get(`t:lead:${id}`);
+  if (!lead) return { ok: false, why: "missing" };
+  lead.status = approve ? "approved" : "declined";
+  lead.decidedAt = new Date(now).toISOString();
+  if (approve) lead.approvedUntil = now + s.approvalHours * 36e5;
+  await store.put(`t:lead:${id}`, lead);
+  return { ok: true, status: lead.status };
+}
+__name(twinDecide, "twinDecide");
+async function twinStatus(store, { id, secretHash, start, now }) {
+  const lead = await store.get(`t:lead:${id}`);
+  if (!lead || lead.secretHash !== secretHash) return { ok: false, why: "missing" };
+  if (lead.status === "approved" && lead.approvedUntil < now) return { ok: true, status: "expired" };
+  if (lead.status === "approved" && start) {
+    lead.status = "called";
+    lead.calledAt = new Date(now).toISOString();
+    await store.put(`t:lead:${id}`, lead);
+    return { ok: true, status: "start" };
+  }
+  return { ok: true, status: lead.status };
+}
+__name(twinStatus, "twinStatus");
+async function twinLeads(store, now, s) {
+  const all = await store.list({ prefix: "t:" });
+  const cutoff = now - s.leadDays * 864e5, today = dayOf(now), out = [];
+  for (const [key, val] of all) {
+    if (key.startsWith("t:lead:")) {
+      if (Date.parse(val.at) < cutoff) await store.delete(key);
+      else {
+        const { secretHash, ...shown } = val;
+        out.push(shown);
+      }
+    } else if (/^t:(req|vreq):/.test(key) && !key.includes(today)) await store.delete(key);
+  }
+  return out.sort((a, b) => b.at.localeCompare(a.at));
+}
+__name(twinLeads, "twinLeads");
+var twinMessage = /* @__PURE__ */ __name((why) => ({
+  daily: "My AI twin has had all the requests it can take today. Please try again tomorrow, or reach Sathish on LinkedIn.",
+  visitor: "You've already sent a few requests today. Sathish will be in touch on WhatsApp.",
+  missing: "I couldn't find that request. Please send your number again."
+})[why] || "That didn't work. Please try again.", "twinMessage");
+var b64url = /* @__PURE__ */ __name((bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), "b64url");
+var b64urlText = /* @__PURE__ */ __name((t) => b64url(new TextEncoder().encode(t)), "b64urlText");
+async function vapiToken({ privateKey, orgId, assistantId, origin, now, minutes = 10 }) {
+  const header = { alg: "HS256", typ: "JWT" };
+  const payload = {
+    orgId,
+    token: { tag: "public", restrictions: { enabled: true, allowedOrigins: [origin], allowedAssistantIds: [assistantId] } },
+    iat: Math.floor(now / 1e3),
+    exp: Math.floor(now / 1e3) + minutes * 60
+  };
+  const data = `${b64urlText(JSON.stringify(header))}.${b64urlText(JSON.stringify(payload))}`;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(privateKey), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return `${data}.${b64url(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data)))}`;
+}
+__name(vapiToken, "vapiToken");
+async function sha256hex(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+__name(sha256hex, "sha256hex");
 
 // src/index.js
+import ADMIN_PAGE from "./92f49081c5dae2f6c934a1448f7b6123680979e1-admin.html";
 var MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 var FALLBACK_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast";
 var Guard = class extends DurableObject {
@@ -257,7 +354,109 @@ var Guard = class extends DurableObject {
   async admit(visitor, s) {
     return admit(this.ctx.storage, visitor, Date.now(), s);
   }
+  // The AI twin uses its own instance ("twin"), so the daily reset above never touches its saved numbers.
+  async twinRequest(args) {
+    return twinRequest(this.ctx.storage, { ...args, now: Date.now() });
+  }
+  async twinDecide(args) {
+    return twinDecide(this.ctx.storage, { ...args, now: Date.now() });
+  }
+  async twinStatus(args) {
+    return twinStatus(this.ctx.storage, { ...args, now: Date.now() });
+  }
+  async twinLeads(s) {
+    return twinLeads(this.ctx.storage, Date.now(), s);
+  }
 };
+async function notifySathish(env, lead) {
+  if (!env.APPS_SCRIPT_URL || !env.NOTIFY_EMAIL) return;
+  const text = `New AI twin request.
+
+Name: ${lead.name || "(not given)"}
+Company: ${lead.company || "(not given)"}
+Phone: ${lead.phone}
+
+Check it on WhatsApp, then approve it on your admin page (/twin/admin on the Worker).`;
+  await fetch(env.APPS_SCRIPT_URL, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ secret: env.APPS_SCRIPT_SECRET, to: env.NOTIFY_EMAIL, subject: "AI twin: new request to approve", text })
+  });
+}
+__name(notifySathish, "notifySathish");
+async function twin(request, env, url, origin, headers, ctx) {
+  const s = twinSettings(env);
+  const stub = env.GUARD.get(env.GUARD.idFromName("twin"));
+  const salt = env.TWIN_SALT || env.VISITOR_SALT || "twin";
+  const json = /* @__PURE__ */ __name((b2, status = 200) => Response.json(b2, { status, headers }), "json");
+  const readBody = /* @__PURE__ */ __name(async () => {
+    try {
+      return JSON.parse((await request.text()).slice(0, 2e3));
+    } catch {
+      return null;
+    }
+  }, "readBody");
+  if (url.pathname === "/twin/admin") {
+    return new Response(ADMIN_PAGE, { headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "x-robots-tag": "noindex",
+      "referrer-policy": "no-referrer"
+    } });
+  }
+  if (url.pathname.startsWith("/twin/admin/")) {
+    if (!env.ADMIN_KEY || (request.headers.get("Authorization") || "") !== `Bearer ${env.ADMIN_KEY}`) {
+      return Response.json({ error: "Wrong admin key." }, { status: 401 });
+    }
+    if (url.pathname === "/twin/admin/list") return Response.json({ leads: await stub.twinLeads(s) }, { headers: { "cache-control": "no-store" } });
+    if (url.pathname === "/twin/admin/decide" && request.method === "POST") {
+      const b2 = await readBody();
+      if (!b2 || typeof b2.id !== "string") return Response.json({ error: "Missing request." }, { status: 400 });
+      return Response.json(await stub.twinDecide({ id: b2.id, approve: b2.approve === true, s }));
+    }
+    return new Response("Not found", { status: 404 });
+  }
+  if (request.method !== "POST") return new Response("Use POST", { status: 405, headers });
+  if (!allowedOrigins(env).includes(origin)) return Response.json({ error: "Not allowed from this site." }, { status: 403 });
+  const b = await readBody();
+  if (!b) return json({ error: "That request didn't look right." }, 400);
+  if (url.pathname === "/twin/request") {
+    if (!env.ADMIN_KEY) return json({ error: "My AI twin isn't switched on yet." }, 503);
+    if (b.website) return json({ ok: true, id: randomId(), secret: randomId() });
+    const phone = normalPhone(b.phone);
+    if (!phone) return json({ error: "Please enter your WhatsApp number with the country code, like +1 415 555 0100." }, 400);
+    if (b.consent !== true) return json({ error: "Please tick the box so Sathish can contact you on WhatsApp." }, 400);
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const visitor = await hashVisitor(ip, (/* @__PURE__ */ new Date()).toISOString().slice(0, 10), salt);
+    const id = randomId(), secret = randomId();
+    const lead = { phone, name: cleanName(b.name), company: cleanName(b.company) };
+    const gate = await stub.twinRequest({ ...lead, visitor, secretHash: await sha256hex(salt + secret), id, s });
+    if (!gate.ok) return json({ error: twinMessage(gate.why) }, 429);
+    if (ctx) ctx.waitUntil(notifySathish(env, lead).catch((e) => console.log("notify failed", String(e))));
+    return json({ ok: true, id, secret });
+  }
+  if (url.pathname === "/twin/status") {
+    if (typeof b.id !== "string" || typeof b.secret !== "string") return json({ error: twinMessage("missing") }, 400);
+    const start = b.start === true;
+    if (start && !(env.VAPI_PRIVATE_KEY && env.VAPI_ORG_ID && env.VAPI_TWIN_ASSISTANT_ID)) {
+      return json({ error: "My AI twin isn't switched on yet." }, 503);
+    }
+    const st = await stub.twinStatus({ id: b.id, secretHash: await sha256hex(salt + b.secret), start });
+    if (!st.ok) return json({ error: twinMessage(st.why) }, 404);
+    if (st.status !== "start") return json({ status: st.status });
+    const token = await vapiToken({
+      privateKey: env.VAPI_PRIVATE_KEY,
+      orgId: env.VAPI_ORG_ID,
+      assistantId: env.VAPI_TWIN_ASSISTANT_ID,
+      origin,
+      now: Date.now(),
+      minutes: 10
+    });
+    return json({ status: "start", token, assistantId: env.VAPI_TWIN_ASSISTANT_ID });
+  }
+  return new Response("Not found", { status: 404 });
+}
+__name(twin, "twin");
 var cors = /* @__PURE__ */ __name((origin) => ({
   "Access-Control-Allow-Origin": origin,
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -286,13 +485,14 @@ async function ask(env, messages, s) {
 }
 __name(ask, "ask");
 var index_default = {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin") || "";
     const okOrigin = allowedOrigins(env).includes(origin);
     const headers = okOrigin ? cors(origin) : {};
     if (request.method === "OPTIONS") return new Response(null, { status: okOrigin ? 204 : 403, headers });
     if (url.pathname === "/health") return Response.json({ ok: true, greeting: GREETING }, { headers });
+    if (url.pathname.startsWith("/twin/")) return twin(request, env, url, origin, headers, ctx);
     if (url.pathname !== "/ask") return new Response("Not found", { status: 404 });
     if (request.method !== "POST") return new Response("Use POST", { status: 405, headers });
     if (!okOrigin) return Response.json({ error: "Not allowed from this site." }, { status: 403 });

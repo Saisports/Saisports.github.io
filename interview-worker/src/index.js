@@ -94,6 +94,37 @@ async function twin(request, env, url, origin, headers, ctx) {
   return new Response("Not found", { status: 404 });
 }
 
+const cors = (origin) => ({
+  "Access-Control-Allow-Origin": origin,
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "content-type",
+  "Access-Control-Max-Age": "86400",
+  Vary: "Origin",
+});
+
+async function ask(env, messages, s) {
+  const input = { messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages], temperature: 0.3 };
+  if (env.TEST_AI === "echo") {
+    // Local tests only: never set in wrangler.toml.
+    return `Echo: ${messages.length} message(s). Last: ${messages[messages.length - 1].content}`;
+  }
+  if (env.TEST_AI === "empty-then-fallback") {
+    // Local tests only: the stand-in for a model that returns no text.
+    const fake = { run: async (m) => (m === (env.FALLBACK_MODEL || FALLBACK_MODEL) ? { response: "Fallback answer." } : { choices: [{ message: { content: null } }] }) };
+    env = { ...env, AI: fake };
+  }
+  const model = env.MODEL || MODEL;
+  try {
+    const first = answerText(await env.AI.run(model, { ...input, max_tokens: s.maxAnswerTokens }));
+    if (first) return first;
+    console.log("primary model gave an empty answer", model);
+  } catch (err) {
+    console.log("primary model failed", model, String(err));
+  }
+  // An empty answer falls back too, not only an error.
+  return answerText(await env.AI.run(env.FALLBACK_MODEL || FALLBACK_MODEL, { ...input, max_tokens: 200 }));
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);

@@ -61,3 +61,28 @@ test("worker answers from allowed origin and enforces limits", { timeout: 90000 
   const health = await (await fetch(base + "/health")).json();
   assert.equal(health.ok, true);
 });
+
+test("AI twin: request, admin approval, one call token", { timeout: 90000 }, async (t) => {
+  const base = await startDev(t, 8795, "echo", ["--var", "ADMIN_KEY:adm-test-key", "--var", "VAPI_PRIVATE_KEY:pk-test", "--var", "VAPI_ORG_ID:org-1"]);
+  const post = (path, body, extra = {}) => fetch(base + path, { method: "POST", headers: { "content-type": "application/json", Origin: SITE, ...extra }, body: JSON.stringify(body) });
+  assert.equal((await post("/twin/request", { phone: "12345", consent: true })).status, 400);
+  assert.equal((await post("/twin/request", { phone: "+14155550100" })).status, 400); // no consent tick
+  const r = await post("/twin/request", { name: "Asha", company: "Acme", phone: "+1 415 555 0100", consent: true });
+  assert.equal(r.status, 200);
+  const { id, secret } = await r.json();
+  assert.equal((await (await post("/twin/status", { id, secret, start: true })).json()).status, "pending");
+  // admin page and API
+  assert.match(await (await fetch(base + "/twin/admin")).text(), /AI twin requests/);
+  assert.equal((await fetch(base + "/twin/admin/list")).status, 401);
+  const auth = { authorization: "Bearer adm-test-key" };
+  const list = await (await fetch(base + "/twin/admin/list", { headers: auth })).json();
+  assert.equal(list.leads[0].phone, "+14155550100");
+  assert.equal(list.leads[0].secretHash, undefined);
+  await fetch(base + "/twin/admin/decide", { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ id, approve: true }) });
+  const go = await (await post("/twin/status", { id, secret, start: true })).json();
+  assert.equal(go.status, "start");
+  assert.equal(go.assistantId, "a00ade37-4e97-4c73-ad9b-7c3523282f19");
+  assert.equal(go.token.split(".").length, 3);
+  assert.equal((await (await post("/twin/status", { id, secret, start: true })).json()).status, "called");
+});
+

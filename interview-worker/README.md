@@ -58,3 +58,28 @@ on Cloudflare). No account needed.
 
 - Your cloned voice (Fish Audio) can replace the browser voice, with a daily cap.
 - The phone-line version (Twilio ConversationRelay + emailed code) is on the `interview-me` branch.
+
+## Talk to my AI twin (second button)
+
+Visitors leave their WhatsApp number (with a tick that you may keep it and message them). You get the
+request on your admin page, message them on WhatsApp, and tap **Approve one call**. Their page then
+unlocks one short Vapi web call (3 minutes) with the "Sathish AI twin" assistant.
+
+- **Admin page:** `https://interview-me.sathish-26-ai.workers.dev/twin/admin`. Enter your admin key once on
+  your phone. It lists name, company, number, a WhatsApp button and Approve or Decline. Numbers are
+  deleted after 90 days.
+- **Optional heads-up email** for each new request: set `APPS_SCRIPT_URL`, `APPS_SCRIPT_SECRET` (the Gmail
+  Apps Script in about-me-line/email-apps-script) and `NOTIFY_EMAIL`.
+- **Spending:** every approved call uses Vapi credit. Only calls you approve can start: the Worker signs a
+  10-minute Vapi token for that one assistant and this site, after your approval, once.
+
+Secrets to add (Cloudflare dashboard > Worker > Settings > Variables, as Secret, or `npx wrangler secret put NAME`):
+- `ADMIN_KEY`: a long random password only you know (32+ characters).
+- `VAPI_PRIVATE_KEY`: your Vapi private API key (Vapi dashboard > API Keys). Never put it in the page.
+- `VAPI_ORG_ID`: your Vapi organization ID (Vapi dashboard > Org settings).
+
+Then set `"twin": true` under `interview` in data.json to show the button.
+
+**Your cloned voice:** make the ElevenLabs instant voice clone, add your ElevenLabs API key in Vapi
+(Integrations / provider keys), then set the "Sathish AI twin" assistant's voice to provider 11labs with your
+clone's voice ID. That's the only change; it uses the calm Vapi voice Zoe until then.

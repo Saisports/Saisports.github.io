@@ -35,6 +35,6 @@ TWIN_REQUESTS_PER_DAY = "30"          # new numbers for the whole site per day
 TWIN_REQUESTS_PER_VISITOR_DAY = "3"
 TWIN_APPROVAL_HOURS = "48"            # an approval allows one call within this time
 TWIN_LEAD_DAYS = "90"                 # saved numbers are deleted after this many days
-VAPI_TWIN_ASSISTANT_ID = "3aac4866-9279-4acb-bbb8-d64dce7f8620"   # "Sathish interview line" in Vapi (calm Zoe voice until your clone exists)
+VAPI_TWIN_ASSISTANT_ID = "a00ade37-4e97-4c73-ad9b-7c3523282f19"   # "Sathish AI twin" in Vapi (calm Zoe voice until your clone is set)
 # VAPI_ORG_ID can be a var too; secrets (never in this file):
 # ADMIN_KEY, VAPI_PRIVATE_KEY, TWIN_SALT, and optionally APPS_SCRIPT_URL, APPS_SCRIPT_SECRET, NOTIFY_EMAIL
