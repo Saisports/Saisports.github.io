@@ -6,7 +6,8 @@ import { DurableObject } from "cloudflare:workers";
 import { SYSTEM_PROMPT, GREETING } from "./prompt.js";
 import { settings, allowedOrigins, cleanMessages, answerText, admit, limitMessage, hashVisitor } from "./core.js";
 
-const MODEL = "@cf/google/gemma-4-26b-a4b-it";
+// Gemma 4 can spend its whole answer on reasoning and return nothing, so Llama 3.3 70B is the default.
+const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const FALLBACK_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast";
 
 // One instance keeps the counters for the whole site.
@@ -30,13 +31,21 @@ async function ask(env, messages, s) {
     // Local tests only: never set in wrangler.toml.
     return `Echo: ${messages.length} message(s). Last: ${messages[messages.length - 1].content}`;
   }
+  if (env.TEST_AI === "empty-then-fallback") {
+    // Local tests only: the stand-in for a model that returns no text.
+    const fake = { run: async (m) => (m === (env.FALLBACK_MODEL || FALLBACK_MODEL) ? { response: "Fallback answer." } : { choices: [{ message: { content: null } }] }) };
+    env = { ...env, AI: fake };
+  }
   const model = env.MODEL || MODEL;
   try {
-    return answerText(await env.AI.run(model, { ...input, max_completion_tokens: s.maxAnswerTokens }));
+    const first = answerText(await env.AI.run(model, { ...input, max_tokens: s.maxAnswerTokens }));
+    if (first) return first;
+    console.log("primary model gave an empty answer", model);
   } catch (err) {
     console.log("primary model failed", model, String(err));
-    return answerText(await env.AI.run(env.FALLBACK_MODEL || FALLBACK_MODEL, { ...input, max_tokens: 200 }));
   }
+  // An empty answer falls back too, not only an error.
+  return answerText(await env.AI.run(env.FALLBACK_MODEL || FALLBACK_MODEL, { ...input, max_tokens: 200 }));
 }
 
 export default {
