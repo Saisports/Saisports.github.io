@@ -144,21 +144,21 @@ footer{padding:28px 0;font-size:14px;color:var(--soft);border-top:1px solid var(
 <dialog id="twDlg" class="iv" aria-labelledby="twTitle">
   <form method="dialog"><button class="x" aria-label="Close">&times;</button></form>
   <h3 id="twTitle">Talk to my AI twin</h3>
-  <p>A short voice call with an AI that speaks in my voice. It's an AI, not me. I check each request myself on WhatsApp first, then your call unlocks here.</p>
+  <p>A short voice call with an AI that speaks in a clone of my voice. It's an AI, not me. Confirm your WhatsApp number with a code, then the call starts here.</p>
   <div class="tw" id="twAsk">
     <label for="twName">Your name</label><input type="text" id="twName" maxlength="60" autocomplete="name">
     <label for="twCo">Company (optional)</label><input type="text" id="twCo" maxlength="60" autocomplete="organization">
     <label for="twPhone">WhatsApp number, with country code</label><input type="tel" id="twPhone" placeholder="+1 415 555 0100" autocomplete="tel">
     <div class="hp" aria-hidden="true"><input id="twHp" tabindex="-1" autocomplete="off"></div>
-    <label class="ck"><input type="checkbox" id="twOk"> I'm happy for Sathish to keep my number and message me on WhatsApp about this call.</label>
-    <div class="row"><button class="btn main" type="button" id="twSend">Request a call</button></div>
+    <label class="ck"><input type="checkbox" id="twOk"> I'm happy for Sathish to keep my number and contact me on WhatsApp about this call.</label>
+    <div class="row"><button class="btn main" type="button" id="twSend">Send my code</button></div>
   </div>
-  <div id="twWait" hidden>
-    <p>Thanks. I'll message you on WhatsApp to confirm. Keep this page open, or come back to it on this device later. The call unlocks here once I've confirmed.</p>
-    <div class="row"><button class="btn" type="button" id="twCheck">Check again</button></div>
+  <div class="tw" id="twCodeStep" hidden>
+    <label for="twCode">Enter the code we sent you</label><input type="text" id="twCode" inputmode="numeric" maxlength="10" autocomplete="one-time-code">
+    <div class="row"><button class="btn main" type="button" id="twVerify">Confirm</button><button class="btn" type="button" id="twSms">Send by text instead</button></div>
   </div>
   <div id="twGo" hidden>
-    <p>You're confirmed. The call lasts up to a few minutes and works once.</p>
+    <p>You're confirmed. The call lasts up to 3 minutes and works once.</p>
     <div class="row"><button class="btn main" type="button" id="twStart">Start the call</button><button class="btn" type="button" id="twEnd" hidden>End call</button></div>
   </div>
   <p id="twMsg" role="status" style="color:var(--cyan);margin:8px 0 0"></p>
@@ -183,7 +183,14 @@ function setupInterview(server,greeting){
   const pickVoice=()=>{loadVoices();const usgb=voices.filter(x=>/^en[-_](US|GB|AU|IE|CA)$/i.test(x.lang));
     for(const re of CALM){const f=usgb.filter(x=>re.test(x.name));const local=f.find(x=>x.localService);if(local||f[0])return local||f[0]}
     return usgb.find(x=>/female/i.test(x.name))||usgb.find(x=>/^en[-_](US|GB)$/i.test(x.lang))||null};
-  const say=t=>{if(!synth||!get('ivSpeak').checked)return;synth.cancel();const u=new SpeechSynthesisUtterance(t);const v=pickVoice();u.lang='en-US';if(v){u.voice=v;u.lang=v.lang}u.rate=0.9;u.pitch=0.95;u.volume=0.9;get('ivVoice').textContent=v?'Voice: '+v.name:'';synth.speak(u)};
+  const sayBrowser=t=>{if(!synth||!get('ivSpeak').checked)return;synth.cancel();const u=new SpeechSynthesisUtterance(t);const v=pickVoice();u.lang='en-US';if(v){u.voice=v;u.lang=v.lang}u.rate=0.9;u.pitch=0.95;u.volume=0.9;get('ivVoice').textContent=v?'Voice: '+v.name:'';synth.speak(u)};
+  // Natural voice first: MP3 from the Worker (Deepgram Aura). If there's none or it won't play, the browser voice reads it.
+  let player=null;
+  const stopAudio=()=>{if(player){player.pause();player.src='';player=null}};
+  const playAudio=(src,t)=>{if(!get('ivSpeak').checked)return;if(synth)synth.cancel();stopAudio();
+    const a=new Audio(src);player=a;a.onerror=()=>{if(player===a){player=null;sayBrowser(t)}};
+    a.play().then(()=>{get('ivVoice').textContent='Voice: Athena (natural)'}).catch(()=>{if(player===a){player=null;sayBrowser(t)}})};
+  const say=(t,b64)=>{if(b64)playAudio('data:audio/mpeg;base64,'+b64,t);else{stopAudio();sayBrowser(t)}};
   const stopRec=()=>{if(rec){try{rec.stop()}catch(_){}}};
   async function askAI(q){
     q=q.replace(/\s+/g,' ').trim();if(!q||busy)return;
@@ -191,10 +198,10 @@ function setupInterview(server,greeting){
     busy=true;msg('');add('me',q);hist.push({role:'user',content:q});
     const wait=add('ai wait','Thinking...');
     try{
-      const r=await fetch(server+'/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({messages:hist.slice(-6)})});
+      const r=await fetch(server+'/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({messages:hist.slice(-6),voice:get('ivSpeak').checked})});
       const b=await r.json().catch(()=>({}));
       if(!r.ok||!b.answer){hist.pop();throw new Error(b.error||'That did not work. Please try again.')}
-      wait.classList.remove('wait');wait.textContent=b.answer;hist.push({role:'assistant',content:b.answer});say(b.answer);
+      wait.classList.remove('wait');wait.textContent=b.answer;hist.push({role:'assistant',content:b.answer});say(b.answer,b.audio);
     }catch(e){wait.remove();msg(e.message);say(e.message)}
     finally{busy=false;log.scrollTop=log.scrollHeight}
   }
@@ -204,7 +211,7 @@ function setupInterview(server,greeting){
   if(!Rec){talk.hidden=true;get('ivText').placeholder='Type a question'}
   talk.onclick=()=>{
     if(rec){stopRec();return}
-    if(synth)synth.cancel();
+    if(synth)synth.cancel();stopAudio();
     rec=new Rec();rec.lang=navigator.language&&/^en/i.test(navigator.language)?navigator.language:'en-US';rec.interimResults=true;rec.continuous=false;
     let final='';const live=get('ivText');
     rec.onresult=e=>{let t='';for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)final+=e.results[i][0].transcript;else t+=e.results[i][0].transcript}live.value=(final+t).trim()};
@@ -215,9 +222,9 @@ function setupInterview(server,greeting){
   document.querySelectorAll('[data-iv]').forEach(b=>b.addEventListener('click',()=>{
     const m=get('mic');if(m&&m.getAttribute('aria-pressed')==='true')m.click(); // free the mic from the code word listener
     msg('');dlg.showModal();
-    if(!started){started=true;add('ai',greeting);if(synth&&!synth.getVoices().length)setTimeout(()=>say(greeting),400);else say(greeting)}
+    if(!started){started=true;add('ai',greeting);playAudio(server+'/greeting.mp3',greeting)}
   }));
-  dlg.addEventListener('close',()=>{stopRec();if(synth)synth.cancel()});
+  dlg.addEventListener('close',()=>{stopRec();stopAudio();if(synth)synth.cancel()});
 }
 </script>
 <script>
@@ -226,32 +233,39 @@ function setupInterview(server,greeting){
 function setupTwin(server){
   server=server.replace(/\/$/,'');
   const get=id=>document.getElementById(id),dlg=get('twDlg'),msg=t=>{get('twMsg').textContent=t||''};
-  const KEY='twinRequest';let req=JSON.parse(localStorage.getItem(KEY)||'null'),timer=0,vapi=null;
-  const view=v=>{get('twAsk').hidden=v!=='ask';get('twWait').hidden=v!=='wait';get('twGo').hidden=v!=='go'};
+  const KEY='twinRequest';let req=JSON.parse(localStorage.getItem(KEY)||'null'),vapi=null;
+  const view=v=>{get('twAsk').hidden=v!=='ask';get('twCodeStep').hidden=v!=='code';get('twGo').hidden=v!=='go'};
   const post=async(path,body)=>{const r=await fetch(server+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const b=await r.json().catch(()=>({}));if(!r.ok)throw new Error(b.error||'That did not work. Please try again.');return b};
-  async function check(quiet){
+  const forget=()=>{localStorage.removeItem(KEY);req=null};
+  async function check(){
     if(!req)return view('ask');
     try{const b=await post('/twin/status',req);
-      if(b.status==='approved'){view('go');msg('')}
-      else if(b.status==='pending'){view('wait');if(!quiet)msg('Not confirmed yet. I\'ll message you on WhatsApp.')}
-      else{localStorage.removeItem(KEY);req=null;view('ask');msg(b.status==='called'?'You\'ve already had your call. Thanks for talking to my AI twin!':b.status==='expired'?'That approval has expired. You can request again.':'This request was closed. You can reach me on LinkedIn.')}
-    }catch(e){if(/find that request/.test(e.message)){localStorage.removeItem(KEY);req=null;view('ask')}msg(e.message)}
+      if(b.status==='approved')view('go');
+      else if(b.status==='pending')view('code');
+      else{forget();view('ask');msg(b.status==='called'?'You\'ve already had your call. Thanks for talking to my AI twin!':b.status==='expired'?'That confirmation has expired. You can start again.':'You can start again.')}
+    }catch(e){forget();view('ask');msg(e.message)}
   }
   get('twSend').onclick=async()=>{
     const phone=get('twPhone').value.trim();if(!phone){msg('Please enter your WhatsApp number.');return}
     if(!get('twOk').checked){msg('Please tick the box so I can contact you on WhatsApp.');return}
     get('twSend').disabled=true;msg('Sending...');
     try{const b=await post('/twin/request',{name:get('twName').value,company:get('twCo').value,phone,consent:true,website:get('twHp').value});
-      req={id:b.id,secret:b.secret};localStorage.setItem(KEY,JSON.stringify(req));view('wait');msg('Request sent.')}
+      req={id:b.id,secret:b.secret};localStorage.setItem(KEY,JSON.stringify(req));view('code');
+      msg(b.sent?'Code sent on WhatsApp. It can take a minute.':(b.error||'I couldn\'t send a WhatsApp code. Try a text message instead.'))}
     catch(e){msg(e.message)}finally{get('twSend').disabled=false}
   };
-  get('twCheck').onclick=()=>check(false);
+  get('twSms').onclick=async()=>{if(!req)return view('ask');get('twSms').disabled=true;msg('Sending...');
+    try{await post('/twin/resend',{...req,channel:'sms'});msg('Code sent by text message.')}catch(e){msg(e.message)}finally{get('twSms').disabled=false}};
+  get('twVerify').onclick=async()=>{const code=get('twCode').value.trim();if(!code){msg('Enter the code you received.');return}
+    get('twVerify').disabled=true;msg('Checking...');
+    try{await post('/twin/verify',{...req,code});get('twCode').value='';view('go');msg('')}catch(e){msg(e.message);if(/send your number again/.test(e.message)){forget();view('ask')}}finally{get('twVerify').disabled=false}};
+  get('twCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();get('twVerify').click()}});
   get('twStart').onclick=async()=>{
     get('twStart').disabled=true;msg('Connecting...');
     try{
       const b=await post('/twin/status',{...req,start:true});
-      if(b.status!=='start'){await check(false);return}
-      localStorage.removeItem(KEY);req=null;
+      if(b.status!=='start'){await check();return}
+      forget();
       const Vapi=(await import('https://esm.sh/@vapi-ai/web')).default;
       vapi=new Vapi(b.token);
       vapi.on('call-start',()=>{msg('Connected. Ask about my work, projects or career.');get('twStart').hidden=true;get('twEnd').hidden=false});
@@ -263,9 +277,9 @@ function setupTwin(server){
   get('twEnd').onclick=()=>{if(vapi)vapi.stop()};
   document.querySelectorAll('[data-tw]').forEach(b=>b.addEventListener('click',()=>{
     const m=get('mic');if(m&&m.getAttribute('aria-pressed')==='true')m.click();
-    msg('');dlg.showModal();check(true);clearInterval(timer);timer=setInterval(()=>{if(req&&!get('twWait').hidden)check(true)},20000);
+    msg('');dlg.showModal();check();
   }));
-  dlg.addEventListener('close',()=>{clearInterval(timer);if(vapi)vapi.stop()});
+  dlg.addEventListener('close',()=>{if(vapi)vapi.stop()});
 }
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>

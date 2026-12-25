@@ -61,25 +61,26 @@ on Cloudflare). No account needed.
 
 ## Talk to my AI twin (second button)
 
-Visitors leave their WhatsApp number (with a tick that you may keep it and message them). You get the
-request on your admin page, message them on WhatsApp, and tap **Approve one call**. Their page then
-unlocks one short Vapi web call (3 minutes) with the "Sathish AI twin" assistant.
+Visitors enter their name, company and WhatsApp number, tick that you may keep it, and get a code by
+WhatsApp from Twilio Verify on your personal Twilio account ("Send by text instead" if WhatsApp doesn't
+arrive). The right code unlocks one short Vapi web call (3 minutes) with the "Sathish AI twin" assistant
+in your cloned voice. No manual approval.
 
-- **Admin page:** `https://interview-me.sathish-26-ai.workers.dev/twin/admin`. Enter your admin key once on
-  your phone. It lists name, company, number, a WhatsApp button and Approve or Decline. Numbers are
-  deleted after 90 days.
-- **Optional heads-up email** for each new request: set `APPS_SCRIPT_URL`, `APPS_SCRIPT_SECRET` (the Gmail
-  Apps Script in about-me-line/email-apps-script) and `NOTIFY_EMAIL`.
-- **Spending:** every approved call uses Vapi credit. Only calls you approve can start: the Worker signs a
-  10-minute Vapi token for that one assistant and this site, after your approval, once.
+- **Your log:** `https://interview-me.sathish-26-ai.workers.dev/twin/admin` (read-only). Enter your admin
+  key once on your phone. It lists name, company, number, when they verified and called, and a WhatsApp
+  button to follow up. Numbers are deleted after 90 days.
+- **Optional heads-up email** for each new request: set `APPS_SCRIPT_URL`, `APPS_SCRIPT_SECRET` and `NOTIFY_EMAIL`.
+- **Limits:** 30 new numbers a day site-wide, 3 per visitor, 3 code sends and 5 code tries per request.
+- **Spending:** Verify charges about $0.05 per successful verification plus a small message fee; each call
+  uses Vapi and ElevenLabs credit. The Worker signs a 10-minute Vapi token for that one assistant and this
+  site, once per verified number.
 
-Secrets to add (Cloudflare dashboard > Worker > Settings > Variables, as Secret, or `npx wrangler secret put NAME`):
-- `ADMIN_KEY`: a long random password only you know (32+ characters).
-- `VAPI_PRIVATE_KEY`: your Vapi private API key (Vapi dashboard > API Keys). Never put it in the page.
-- `VAPI_ORG_ID`: your Vapi organization ID (Vapi dashboard > Org settings).
+Secrets to add (Cloudflare dashboard > Worker > Settings > Variables, as Secret):
+- `ADMIN_KEY`: done.
+- `VAPI_PRIVATE_KEY` and `VAPI_ORG_ID`: from the Vapi dashboard.
+- `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` (or `TWILIO_API_KEY_SID` + `TWILIO_API_KEY_SECRET`): your personal Twilio account.
+- `TWILIO_VERIFY_SERVICE_SID`: create a Verify Service in the Twilio console (Verify > Services), with WhatsApp and SMS turned on.
 
 Then set `"twin": true` under `interview` in data.json to show the button.
 
-**Your cloned voice:** make the ElevenLabs instant voice clone, add your ElevenLabs API key in Vapi
-(Integrations / provider keys), then set the "Sathish AI twin" assistant's voice to provider 11labs with your
-clone's voice ID. That's the only change; it uses the calm Vapi voice Zoe until then.
+Your cloned voice is already set on the "Sathish AI twin" assistant in Vapi (ElevenLabs).

@@ -56,7 +56,7 @@ test("visitor hash hides the IP and changes daily", async () => {
   assert.deepEqual(allowedOrigins({ ALLOWED_ORIGIN: "https://a.io, http://localhost:8000" }), ["https://a.io", "http://localhost:8000"]);
 });
 
-import { twinSettings, normalPhone, cleanName, twinRequest, twinDecide, twinStatus, twinLeads, vapiToken, sha256hex } from "../src/core.js";
+import { twinSettings, normalPhone, cleanName, twinRequest, twinDecide, twinStatus, twinLeads, twinUse, twinVerified, vapiToken, sha256hex } from "../src/core.js";
 import { createHmac } from "node:crypto";
 
 const listStore = () => {
@@ -105,4 +105,39 @@ test("vapi token is an HS256 JWT limited to one assistant and origin", async () 
   assert.deepEqual(payload.token.restrictions.allowedAssistantIds, ["asst-1"]);
   assert.deepEqual(payload.token.restrictions.allowedOrigins, ["https://sathish-26-ai.github.io"]);
   assert.equal(payload.exp - payload.iat, 600);
+});
+
+import { ttsSettings, ttsAllow, toBase64 } from "../src/core.js";
+test("tts budget: per visitor, per day, keeps the greeting across days", async () => {
+  const m = new Map();
+  const st = { get: async (k) => m.get(k), put: async (k, v) => void m.set(k, v), deleteAll: async () => m.clear(),
+    list: async ({ prefix }) => new Map([...m].filter(([k]) => k.startsWith(prefix))) };
+  const s = { ...ttsSettings({}), charsPerDay: 1000, charsPerVisitorDay: 600, maxChars: 500 };
+  const t0 = Date.UTC(2026, 11, 25, 4, 0, 0);
+  assert.equal(await ttsAllow(st, { visitor: "a", chars: 501, now: t0, s }), false);
+  assert.equal(await ttsAllow(st, { visitor: "a", chars: 400, now: t0, s }), true);
+  assert.equal(await ttsAllow(st, { visitor: "a", chars: 300, now: t0, s }), false); // visitor over 600
+  assert.equal(await ttsAllow(st, { visitor: "b", chars: 500, now: t0, s }), true);
+  assert.equal(await ttsAllow(st, { visitor: "c", chars: 200, now: t0, s }), false); // site over 1000
+  m.set("greet:x", "AAAA");
+  assert.equal(await ttsAllow(st, { visitor: "c", chars: 200, now: t0 + 86400000, s }), true); // new day
+  assert.equal(m.get("greet:x"), "AAAA");
+  assert.equal(ttsSettings({}).speaker, "athena");
+  assert.equal(toBase64(new TextEncoder().encode("hi")), "aGk=");
+});
+
+test("twin: code tries and sends are capped, verified unlocks one call", async () => {
+  const m = new Map();
+  const st = { get: async (k) => m.get(k), put: async (k, v) => void m.set(k, structuredClone(v)), delete: async (k) => void m.delete(k),
+    list: async ({ prefix }) => new Map([...m].filter(([k]) => k.startsWith(prefix))) };
+  const s = twinSettings({}), t0 = Date.UTC(2026, 11, 25, 4, 0, 0), sh = await sha256hex("x");
+  await twinRequest(st, { phone: "+14155550100", visitor: "v", secretHash: sh, id: "r1", now: t0, s });
+  for (let i = 0; i < 5; i++) assert.equal((await twinUse(st, { id: "r1", secretHash: sh, kind: "try", max: 5 })).ok, true);
+  assert.equal((await twinUse(st, { id: "r1", secretHash: sh, kind: "try", max: 5 })).why, "locked");
+  assert.equal((await twinUse(st, { id: "r1", secretHash: "no", kind: "send", max: 3 })).why, "missing");
+  const u = await twinUse(st, { id: "r1", secretHash: sh, kind: "send", max: 3 });
+  assert.equal(u.lead.phone, "+14155550100"); assert.equal(u.lead.secretHash, undefined);
+  await twinVerified(st, { id: "r1", now: t0, s });
+  assert.equal((await twinStatus(st, { id: "r1", secretHash: sh, start: true, now: t0 })).status, "start");
+  assert.equal((await twinStatus(st, { id: "r1", secretHash: sh, start: true, now: t0 })).status, "called");
 });

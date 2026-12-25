@@ -27,6 +27,7 @@ input{font:inherit;width:100%;box-sizing:border-box;min-height:44px;padding:0 12
 <body>
 <main>
 <h1>AI twin requests</h1>
+<p style="color:var(--soft);margin-top:-6px">Visitors verify their own number by code. pending = code not entered yet, approved = verified, called = used their call.</p>
 <div id="login" hidden>
   <p>Enter your admin key. It stays on this phone only.</p>
   <input id="key" type="password" autocomplete="current-password">
@@ -50,13 +51,11 @@ function card(l){
   const st=document.createElement('span');st.className='st '+l.status;st.textContent=l.status;
   top.append(who,st);
   const meta=document.createElement('div');meta.className='meta';
-  meta.textContent=l.phone+' · asked '+when(l.at)+(l.calledAt?' · called '+when(l.calledAt):'');
+  meta.textContent=l.phone+' · asked '+when(l.at)+(l.verifiedAt?' · verified '+when(l.verifiedAt):'')+(l.calledAt?' · called '+when(l.calledAt):'');
   const row=document.createElement('div');row.className='row';
   const wa=document.createElement('a');wa.className='btn';wa.target='_blank';wa.rel='noopener';wa.textContent='WhatsApp';
-  wa.href='https://wa.me/'+l.phone.replace(/\D/g,'')+'?text='+encodeURIComponent('Hi, this is Sathish. Thanks for asking to talk to my AI twin on my portfolio site. Could you confirm this is you?');
+  wa.href='https://wa.me/'+l.phone.replace(/\D/g,'')+'?text='+encodeURIComponent('Hi, this is Sathish. Thanks for talking to my AI twin on my portfolio site.');
   row.append(wa);
-  if(l.status==='pending'||l.status==='declined'){const b=document.createElement('button');b.className='ok';b.textContent='Approve one call';b.onclick=()=>decide(l.id,true);row.append(b)}
-  if(l.status==='pending'||l.status==='approved'){const b=document.createElement('button');b.textContent='Decline';b.onclick=()=>decide(l.id,false);row.append(b)}
   c.append(top,meta,row);return c;
 }
 async function load(){
@@ -66,7 +65,6 @@ async function load(){
   const b=await r.json();const list=$('list');list.replaceChildren(...(b.leads||[]).map(card));
   msg((b.leads||[]).length?'':'No requests yet.');
 }
-async function decide(id,approve){msg('Saving...');await api('/twin/admin/decide',{id,approve});load()}
 function show(){$('login').hidden=!!key;$('app').hidden=!key;if(key)load()}
 $('save').onclick=()=>{key=$('key').value.trim();if(key){localStorage.setItem('twinAdminKey',key);show()}};
 $('reload').onclick=load;

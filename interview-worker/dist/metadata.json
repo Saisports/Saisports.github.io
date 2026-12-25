@@ -34,7 +34,7 @@
     {
       "type": "plain_text",
       "name": "DAILY_CAP",
-      "text": "110"
+      "text": "70"
     },
     {
       "type": "plain_text",
@@ -80,14 +80,38 @@
       "type": "plain_text",
       "name": "VAPI_TWIN_ASSISTANT_ID",
       "text": "a00ade37-4e97-4c73-ad9b-7c3523282f19"
+    },
+    {
+      "type": "plain_text",
+      "name": "TTS",
+      "text": "on"
+    },
+    {
+      "type": "plain_text",
+      "name": "TTS_MODEL",
+      "text": "@cf/deepgram/aura-1"
+    },
+    {
+      "type": "plain_text",
+      "name": "TTS_SPEAKER",
+      "text": "athena"
+    },
+    {
+      "type": "plain_text",
+      "name": "TTS_CHARS_PER_DAY",
+      "text": "3000"
+    },
+    {
+      "type": "plain_text",
+      "name": "TTS_CHARS_PER_VISITOR_DAY",
+      "text": "800"
+    },
+    {
+      "type": "plain_text",
+      "name": "TTS_MAX_CHARS",
+      "text": "500"
     }
   ],
-  "migrations": {
-    "new_tag": "v1",
-    "new_sqlite_classes": [
-      "Guard"
-    ]
-  },
   "keep_bindings": [
     "secret_text"
   ]

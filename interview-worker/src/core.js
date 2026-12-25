@@ -6,7 +6,7 @@ export const settings = (env) => ({
   perIpWindowMin: num(env.PER_IP_WINDOW_MINUTES, 10),
   perIpPerWindow: num(env.PER_IP_PER_WINDOW, 12),
   perIpPerDay: num(env.PER_IP_PER_DAY, 40),
-  dailyCap: num(env.DAILY_CAP, 110),
+  dailyCap: num(env.DAILY_CAP, 70),
   maxQuestionChars: num(env.MAX_QUESTION_CHARS, 300),
   maxHistory: num(env.MAX_HISTORY_MESSAGES, 6),
   maxAnswerTokens: num(env.MAX_ANSWER_TOKENS, 160),
@@ -169,6 +169,8 @@ export const twinMessage = (why) => ({
   daily: "My AI twin has had all the requests it can take today. Please try again tomorrow, or reach Sathish on LinkedIn.",
   visitor: "You've already sent a few requests today. Sathish will be in touch on WhatsApp.",
   missing: "I couldn't find that request. Please send your number again.",
+  locked: "That code was entered wrong too many times. Please send your number again.",
+  sends: "You've asked for a few codes already. Please check WhatsApp and your texts.",
 }[why] || "That didn't work. Please try again.");
 
 const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -188,7 +190,66 @@ export async function vapiToken({ privateKey, orgId, assistantId, origin, now, m
   return `${data}.${b64url(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data)))}`;
 }
 
+// ---- Natural voice (Deepgram Aura on Workers AI). Charged per character, so a daily character budget
+// keeps it inside the free allowance; past it, the page falls back to the browser's own voice. ----
+export const ttsSettings = (env) => ({
+  on: (env.TTS || "on") === "on",
+  model: env.TTS_MODEL || "@cf/deepgram/aura-1",
+  speaker: env.TTS_SPEAKER || "athena",
+  charsPerDay: num(env.TTS_CHARS_PER_DAY, 3000),
+  charsPerVisitorDay: num(env.TTS_CHARS_PER_VISITOR_DAY, 800),
+  maxChars: num(env.TTS_MAX_CHARS, 500),
+});
+
+// Counts characters spoken per day, site-wide and per visitor. Returns true if this answer may be spoken.
+export async function ttsAllow(store, { visitor, chars, now, s }) {
+  if (chars > s.maxChars) return false;
+  const day = new Date(now).toISOString().slice(0, 10);
+  if ((await store.get("day")) !== day) {
+    const keep = await store.list({ prefix: "greet:" }); // the cached greeting survives the daily reset
+    await store.deleteAll();
+    for (const [k, v] of keep) await store.put(k, v);
+    await store.put("day", day);
+  }
+  const total = (await store.get("chars")) || 0, mine = (await store.get("v:" + visitor)) || 0;
+  if (total + chars > s.charsPerDay || mine + chars > s.charsPerVisitorDay) return false;
+  await store.put("chars", total + chars);
+  await store.put("v:" + visitor, mine + chars);
+  return true;
+}
+
+export function toBase64(bytes) {
+  const u8 = new Uint8Array(bytes);
+  let bin = "";
+  for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
 export async function sha256hex(text) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// ---- Twilio Verify for the AI twin: the visitor proves their number with a WhatsApp (or SMS) code. ----
+// Looks up a request by its secret and counts code attempts and sends. Returns { ok, lead } or { ok:false, why }.
+export async function twinUse(store, { id, secretHash, kind, max }) {
+  const lead = await store.get(`t:lead:${id}`);
+  if (!lead || lead.secretHash !== secretHash) return { ok: false, why: "missing" };
+  const field = kind === "send" ? "sends" : "tries";
+  if ((lead[field] || 0) >= max) return { ok: false, why: kind === "send" ? "sends" : "locked" };
+  lead[field] = (lead[field] || 0) + 1;
+  await store.put(`t:lead:${id}`, lead);
+  const { secretHash: _h, ...shown } = lead;
+  return { ok: true, lead: shown };
+}
+
+// The code checked out: this number may place one call within the approval window.
+export async function twinVerified(store, { id, now, s }) {
+  const lead = await store.get(`t:lead:${id}`);
+  if (!lead) return { ok: false, why: "missing" };
+  lead.status = "approved";
+  lead.verifiedAt = new Date(now).toISOString();
+  lead.approvedUntil = now + s.approvalHours * 3600000;
+  await store.put(`t:lead:${id}`, lead);
+  return { ok: true };
 }

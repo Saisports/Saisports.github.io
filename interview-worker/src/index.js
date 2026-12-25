@@ -5,9 +5,10 @@
 import { DurableObject } from "cloudflare:workers";
 import { SYSTEM_PROMPT, GREETING } from "./prompt.js";
 import { settings, allowedOrigins, cleanMessages, answerText, admit, limitMessage, hashVisitor,
-  twinSettings, normalPhone, cleanName, randomId, twinRequest, twinDecide, twinStatus, twinLeads, twinMessage,
+  twinSettings, normalPhone, cleanName, randomId, twinRequest, twinStatus, twinLeads, twinMessage, twinUse, twinVerified,
   vapiToken, sha256hex } from "./core.js";
 import ADMIN_PAGE from "./admin-page.js";
+import { ttsSettings, ttsAllow, toBase64 } from "./core.js";
 
 // Gemma 4 can spend its whole answer on reasoning and return nothing, so Llama 3.3 70B is the default.
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
@@ -20,18 +21,43 @@ export class Guard extends DurableObject {
   }
   // The AI twin uses its own instance ("twin"), so the daily reset above never touches its saved numbers.
   async twinRequest(args) { return twinRequest(this.ctx.storage, { ...args, now: Date.now() }); }
-  async twinDecide(args) { return twinDecide(this.ctx.storage, { ...args, now: Date.now() }); }
+  async twinUse(args) { return twinUse(this.ctx.storage, args); }
+  async twinVerified(args) { return twinVerified(this.ctx.storage, { ...args, now: Date.now() }); }
   async twinStatus(args) { return twinStatus(this.ctx.storage, { ...args, now: Date.now() }); }
   async twinLeads(s) { return twinLeads(this.ctx.storage, Date.now(), s); }
+  // The "tts" instance counts spoken characters and keeps the greeting's audio.
+  async ttsAllow(args) { return ttsAllow(this.ctx.storage, { ...args, now: Date.now() }); }
+  async getGreeting(key) { return this.ctx.storage.get("greet:" + key); }
+  async putGreeting(key, b64) { await this.ctx.storage.put("greet:" + key, b64); }
 }
 
 // Optional heads-up to Sathish when a new number comes in: an email from his own Apps Script (free).
 async function notifySathish(env, lead) {
   if (!env.APPS_SCRIPT_URL || !env.NOTIFY_EMAIL) return;
-  const text = `New AI twin request.\n\nName: ${lead.name || "(not given)"}\nCompany: ${lead.company || "(not given)"}\nPhone: ${lead.phone}\n\nCheck it on WhatsApp, then approve it on your admin page (/twin/admin on the Worker).`;
+  const text = `New AI twin request.\n\nName: ${lead.name || "(not given)"}\nCompany: ${lead.company || "(not given)"}\nPhone: ${lead.phone}\n\nThey're getting a code on WhatsApp now. See every request on your admin page (/twin/admin on the Worker).`;
   await fetch(env.APPS_SCRIPT_URL, { method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ secret: env.APPS_SCRIPT_SECRET, to: env.NOTIFY_EMAIL, subject: "AI twin: new request to approve", text }) });
+    body: JSON.stringify({ secret: env.APPS_SCRIPT_SECRET, to: env.NOTIFY_EMAIL, subject: "AI twin: new request", text }) });
 }
+
+// Twilio Verify on Sathish's own account: sends and checks the code. API key pair if set, else Account SID + Auth Token.
+async function verifyApi(env, path, form) {
+  if (env.TEST_VERIFY === "fake") { // local tests only
+    if (path.endsWith("VerificationCheck")) return { status: form.Code === "123456" ? "approved" : "pending" };
+    return { status: "pending" };
+  }
+  const user = env.TWILIO_API_KEY_SID || env.TWILIO_ACCOUNT_SID, pass = env.TWILIO_API_KEY_SECRET || env.TWILIO_AUTH_TOKEN;
+  const r = await fetch(`https://verify.twilio.com/v2/Services/${env.TWILIO_VERIFY_SERVICE_SID}/${path}`, {
+    method: "POST",
+    headers: { authorization: "Basic " + btoa(`${user}:${pass}`), "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(form),
+  });
+  const b = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(`verify ${r.status} ${b.code || ""}`), { code: b.code, status: r.status });
+  return b;
+}
+const verifyReady = (env) => env.TEST_VERIFY === "fake" ||
+  !!(env.TWILIO_VERIFY_SERVICE_SID && (env.TWILIO_API_KEY_SID || env.TWILIO_ACCOUNT_SID) && (env.TWILIO_API_KEY_SECRET || env.TWILIO_AUTH_TOKEN));
+const sendCode = (env, phone, channel) => verifyApi(env, "Verifications", { To: phone, Channel: channel === "sms" ? "sms" : "whatsapp" });
 
 async function twin(request, env, url, origin, headers, ctx) {
   const s = twinSettings(env);
@@ -50,11 +76,6 @@ async function twin(request, env, url, origin, headers, ctx) {
       return Response.json({ error: "Wrong admin key." }, { status: 401 });
     }
     if (url.pathname === "/twin/admin/list") return Response.json({ leads: await stub.twinLeads(s) }, { headers: { "cache-control": "no-store" } });
-    if (url.pathname === "/twin/admin/decide" && request.method === "POST") {
-      const b = await readBody();
-      if (!b || typeof b.id !== "string") return Response.json({ error: "Missing request." }, { status: 400 });
-      return Response.json(await stub.twinDecide({ id: b.id, approve: b.approve === true, s }));
-    }
     return new Response("Not found", { status: 404 });
   }
 
@@ -64,7 +85,7 @@ async function twin(request, env, url, origin, headers, ctx) {
   if (!b) return json({ error: "That request didn't look right." }, 400);
 
   if (url.pathname === "/twin/request") {
-    if (!env.ADMIN_KEY) return json({ error: "My AI twin isn't switched on yet." }, 503);
+    if (!env.ADMIN_KEY || !verifyReady(env)) return json({ error: "My AI twin isn't switched on yet." }, 503);
     if (b.website) return json({ ok: true, id: randomId(), secret: randomId() }); // honeypot: bots fill the hidden field
     const phone = normalPhone(b.phone);
     if (!phone) return json({ error: "Please enter your WhatsApp number with the country code, like +1 415 555 0100." }, 400);
@@ -75,8 +96,43 @@ async function twin(request, env, url, origin, headers, ctx) {
     const lead = { phone, name: cleanName(b.name), company: cleanName(b.company) };
     const gate = await stub.twinRequest({ ...lead, visitor, secretHash: await sha256hex(salt + secret), id, s });
     if (!gate.ok) return json({ error: twinMessage(gate.why) }, 429);
+    const channel = b.channel === "sms" ? "sms" : "whatsapp";
+    try { await sendCode(env, phone, channel); } catch (e) {
+      console.log("verify send failed", String(e));
+      return json({ ok: true, id, secret, sent: false, error: channel === "whatsapp"
+        ? "I couldn't send a WhatsApp code to that number. Try a text message instead."
+        : "I couldn't send a code to that number. Please check it and try again." });
+    }
     if (ctx) ctx.waitUntil(notifySathish(env, lead).catch((e) => console.log("notify failed", String(e))));
-    return json({ ok: true, id, secret });
+    return json({ ok: true, id, secret, sent: true, channel });
+  }
+  if (url.pathname === "/twin/resend") {
+    if (!verifyReady(env)) return json({ error: "My AI twin isn't switched on yet." }, 503);
+    if (typeof b.id !== "string" || typeof b.secret !== "string") return json({ error: twinMessage("missing") }, 400);
+    const use = await stub.twinUse({ id: b.id, secretHash: await sha256hex(salt + b.secret), kind: "send", max: 3 });
+    if (!use.ok) return json({ error: twinMessage(use.why) }, 429);
+    const channel = b.channel === "sms" ? "sms" : "whatsapp";
+    try { await sendCode(env, use.lead.phone, channel); } catch (e) {
+      console.log("verify resend failed", String(e));
+      return json({ error: "I couldn't send a code to that number. Please check it and try again." }, 502);
+    }
+    return json({ ok: true, sent: true, channel });
+  }
+  if (url.pathname === "/twin/verify") {
+    if (!verifyReady(env)) return json({ error: "My AI twin isn't switched on yet." }, 503);
+    if (typeof b.id !== "string" || typeof b.secret !== "string") return json({ error: twinMessage("missing") }, 400);
+    const code = String(b.code || "").replace(/\D/g, "");
+    if (code.length < 4 || code.length > 10) return json({ error: "Enter the code from WhatsApp or your text message." }, 400);
+    const use = await stub.twinUse({ id: b.id, secretHash: await sha256hex(salt + b.secret), kind: "try", max: 5 });
+    if (!use.ok) return json({ error: twinMessage(use.why) }, 429);
+    let check;
+    try { check = await verifyApi(env, "VerificationCheck", { To: use.lead.phone, Code: code }); } catch (e) {
+      console.log("verify check failed", String(e));
+      return json({ error: e.status === 404 ? "That code has expired. Ask for a new one." : "I couldn't check that code just now. Please try again." }, 400);
+    }
+    if (check.status !== "approved") return json({ error: "That code isn't right. Please check it and try again." }, 400);
+    await stub.twinVerified({ id: b.id, s });
+    return json({ status: "approved" });
   }
   if (url.pathname === "/twin/status") {
     if (typeof b.id !== "string" || typeof b.secret !== "string") return json({ error: twinMessage("missing") }, 400);
@@ -92,6 +148,29 @@ async function twin(request, env, url, origin, headers, ctx) {
     return json({ status: "start", token, assistantId: env.VAPI_TWIN_ASSISTANT_ID });
   }
   return new Response("Not found", { status: 404 });
+}
+
+// Natural voice: Deepgram Aura on Workers AI. Returns base64 MP3, or null (the page then uses the browser voice).
+async function speak(env, text) {
+  const t = ttsSettings(env);
+  if (env.TEST_TTS === "fake") return toBase64(new TextEncoder().encode("ID3fake-mp3:" + text.slice(0, 20))); // local tests only
+  const out = await env.AI.run(t.model, { text, speaker: t.speaker, encoding: "mp3" });
+  const buf = out instanceof ReadableStream ? await new Response(out).arrayBuffer()
+    : out && out.audio ? Uint8Array.from(atob(out.audio), (c) => c.charCodeAt(0)).buffer
+    : out instanceof ArrayBuffer ? out : null;
+  return buf && buf.byteLength > 100 ? toBase64(buf) : null;
+}
+
+async function spokenAnswer(env, text, visitor) {
+  const t = ttsSettings(env);
+  if (!t.on) return null;
+  try {
+    const ok = await env.GUARD.get(env.GUARD.idFromName("tts")).ttsAllow({ visitor, chars: text.length, s: t });
+    return ok ? await speak(env, text) : null;
+  } catch (err) {
+    console.log("tts failed", String(err));
+    return null;
+  }
 }
 
 const cors = (origin) => ({
@@ -135,6 +214,18 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: okOrigin ? 204 : 403, headers });
     if (url.pathname === "/health") return Response.json({ ok: true, greeting: GREETING }, { headers });
     if (url.pathname.startsWith("/twin/")) return twin(request, env, url, origin, headers, ctx);
+    if (url.pathname === "/greeting.mp3") {
+      // Same text every time, so it's made once and kept: no daily cost after the first visit.
+      const t = ttsSettings(env), key = (await sha256hex(t.model + t.speaker + GREETING)).slice(0, 16);
+      const stub = env.GUARD.get(env.GUARD.idFromName("tts"));
+      let b64 = await stub.getGreeting(key);
+      if (!b64 && t.on) {
+        try { b64 = await speak(env, GREETING); if (b64) await stub.putGreeting(key, b64); } catch (e) { console.log("greeting tts failed", String(e)); }
+      }
+      if (!b64) return new Response("No audio", { status: 404, headers });
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      return new Response(bytes, { headers: { ...headers, "content-type": "audio/mpeg", "cache-control": "public, max-age=86400" } });
+    }
     if (url.pathname !== "/ask") return new Response("Not found", { status: 404 });
     if (request.method !== "POST") return new Response("Use POST", { status: 405, headers });
     // Browsers always send Origin on a cross-site POST, so this keeps other sites from using the line.
@@ -156,7 +247,8 @@ export default {
     try {
       const answer = await ask(env, clean.messages, s);
       if (!answer) throw new Error("empty answer");
-      return Response.json({ answer }, { headers });
+      const audio = body.voice === true ? await spokenAnswer(env, answer, visitor) : null;
+      return Response.json(audio ? { answer, audio } : { answer }, { headers });
     } catch (err) {
       console.log("ask failed", String(err));
       return Response.json(

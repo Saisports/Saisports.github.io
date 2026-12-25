@@ -20,18 +20,30 @@ ALLOWED_ORIGIN = "https://sathish-26-ai.github.io"   # comma-separated; only the
 PER_IP_WINDOW_MINUTES = "10"
 PER_IP_PER_WINDOW = "12"      # questions per visitor every 10 minutes
 PER_IP_PER_DAY = "40"         # questions per visitor per day
-DAILY_CAP = "110"             # questions for the whole site per day (Llama 3.3 70B uses ~80 of the 10,000 free Neurons each)
+DAILY_CAP = "70"              # questions for the whole site per day (Llama 3.3 70B uses ~80 of the 10,000 free Neurons each)
 MAX_QUESTION_CHARS = "300"
 MAX_HISTORY_MESSAGES = "6"
 MAX_ANSWER_TOKENS = "160"
 MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"   # main model; Llama 3.1 8B is the fallback
 
 
-# AI twin button: visitor leaves a WhatsApp number, Sathish checks it and approves one short Vapi call.
+# AI twin button: visitor confirms their WhatsApp number with a Twilio Verify code, then gets one short Vapi call.
 TWIN_REQUESTS_PER_DAY = "30"          # new numbers for the whole site per day
 TWIN_REQUESTS_PER_VISITOR_DAY = "3"
-TWIN_APPROVAL_HOURS = "48"            # an approval allows one call within this time
+TWIN_APPROVAL_HOURS = "48"            # a verified number allows one call within this time
 TWIN_LEAD_DAYS = "90"                 # saved numbers are deleted after this many days
 VAPI_TWIN_ASSISTANT_ID = "a00ade37-4e97-4c73-ad9b-7c3523282f19"   # "Sathish AI twin" in Vapi (calm Zoe voice until your clone is set)
 # VAPI_ORG_ID can be a var too; secrets (never in this file):
-# ADMIN_KEY, VAPI_PRIVATE_KEY, TWIN_SALT, and optionally APPS_SCRIPT_URL, APPS_SCRIPT_SECRET, NOTIFY_EMAIL
+# ADMIN_KEY, VAPI_PRIVATE_KEY, TWIN_SALT, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN (or TWILIO_API_KEY_SID + TWILIO_API_KEY_SECRET),
+# TWILIO_VERIFY_SERVICE_SID, and optionally APPS_SCRIPT_URL, APPS_SCRIPT_SECRET, NOTIFY_EMAIL
+
+# Natural voice: Deepgram Aura 1 on Workers AI, about 1.36 Neurons per character spoken.
+# 3,000 characters a day (~4,100 Neurons) plus 70 questions (~5,600) stays inside the free 10,000.
+# Past the budget, answers are read by the visitor's browser voice instead.
+TTS = "on"
+TTS_MODEL = "@cf/deepgram/aura-1"
+TTS_SPEAKER = "athena"            # calm British female; others: luna, asteria, hera, stella
+TTS_CHARS_PER_DAY = "3000"
+TTS_CHARS_PER_VISITOR_DAY = "800"
+TTS_MAX_CHARS = "500"
+

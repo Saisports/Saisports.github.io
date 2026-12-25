@@ -178,7 +178,7 @@ var settings = /* @__PURE__ */ __name((env) => ({
   perIpWindowMin: num(env.PER_IP_WINDOW_MINUTES, 10),
   perIpPerWindow: num(env.PER_IP_PER_WINDOW, 12),
   perIpPerDay: num(env.PER_IP_PER_DAY, 40),
-  dailyCap: num(env.DAILY_CAP, 110),
+  dailyCap: num(env.DAILY_CAP, 70),
   maxQuestionChars: num(env.MAX_QUESTION_CHARS, 300),
   maxHistory: num(env.MAX_HISTORY_MESSAGES, 6),
   maxAnswerTokens: num(env.MAX_ANSWER_TOKENS, 160)
@@ -281,16 +281,6 @@ async function twinRequest(store, { phone, name, company, visitor, secretHash, i
   return { ok: true, id };
 }
 __name(twinRequest, "twinRequest");
-async function twinDecide(store, { id, approve, now, s }) {
-  const lead = await store.get(`t:lead:${id}`);
-  if (!lead) return { ok: false, why: "missing" };
-  lead.status = approve ? "approved" : "declined";
-  lead.decidedAt = new Date(now).toISOString();
-  if (approve) lead.approvedUntil = now + s.approvalHours * 36e5;
-  await store.put(`t:lead:${id}`, lead);
-  return { ok: true, status: lead.status };
-}
-__name(twinDecide, "twinDecide");
 async function twinStatus(store, { id, secretHash, start, now }) {
   const lead = await store.get(`t:lead:${id}`);
   if (!lead || lead.secretHash !== secretHash) return { ok: false, why: "missing" };
@@ -322,7 +312,9 @@ __name(twinLeads, "twinLeads");
 var twinMessage = /* @__PURE__ */ __name((why) => ({
   daily: "My AI twin has had all the requests it can take today. Please try again tomorrow, or reach Sathish on LinkedIn.",
   visitor: "You've already sent a few requests today. Sathish will be in touch on WhatsApp.",
-  missing: "I couldn't find that request. Please send your number again."
+  missing: "I couldn't find that request. Please send your number again.",
+  locked: "That code was entered wrong too many times. Please send your number again.",
+  sends: "You've asked for a few codes already. Please check WhatsApp and your texts."
 })[why] || "That didn't work. Please try again.", "twinMessage");
 var b64url = /* @__PURE__ */ __name((bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), "b64url");
 var b64urlText = /* @__PURE__ */ __name((t) => b64url(new TextEncoder().encode(t)), "b64urlText");
@@ -339,11 +331,63 @@ async function vapiToken({ privateKey, orgId, assistantId, origin, now, minutes 
   return `${data}.${b64url(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data)))}`;
 }
 __name(vapiToken, "vapiToken");
+var ttsSettings = /* @__PURE__ */ __name((env) => ({
+  on: (env.TTS || "on") === "on",
+  model: env.TTS_MODEL || "@cf/deepgram/aura-1",
+  speaker: env.TTS_SPEAKER || "athena",
+  charsPerDay: num(env.TTS_CHARS_PER_DAY, 3e3),
+  charsPerVisitorDay: num(env.TTS_CHARS_PER_VISITOR_DAY, 800),
+  maxChars: num(env.TTS_MAX_CHARS, 500)
+}), "ttsSettings");
+async function ttsAllow(store, { visitor, chars, now, s }) {
+  if (chars > s.maxChars) return false;
+  const day = new Date(now).toISOString().slice(0, 10);
+  if (await store.get("day") !== day) {
+    const keep = await store.list({ prefix: "greet:" });
+    await store.deleteAll();
+    for (const [k, v] of keep) await store.put(k, v);
+    await store.put("day", day);
+  }
+  const total = await store.get("chars") || 0, mine = await store.get("v:" + visitor) || 0;
+  if (total + chars > s.charsPerDay || mine + chars > s.charsPerVisitorDay) return false;
+  await store.put("chars", total + chars);
+  await store.put("v:" + visitor, mine + chars);
+  return true;
+}
+__name(ttsAllow, "ttsAllow");
+function toBase64(bytes) {
+  const u8 = new Uint8Array(bytes);
+  let bin = "";
+  for (let i = 0; i < u8.length; i += 32768) bin += String.fromCharCode(...u8.subarray(i, i + 32768));
+  return btoa(bin);
+}
+__name(toBase64, "toBase64");
 async function sha256hex(text) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 __name(sha256hex, "sha256hex");
+async function twinUse(store, { id, secretHash, kind, max }) {
+  const lead = await store.get(`t:lead:${id}`);
+  if (!lead || lead.secretHash !== secretHash) return { ok: false, why: "missing" };
+  const field = kind === "send" ? "sends" : "tries";
+  if ((lead[field] || 0) >= max) return { ok: false, why: kind === "send" ? "sends" : "locked" };
+  lead[field] = (lead[field] || 0) + 1;
+  await store.put(`t:lead:${id}`, lead);
+  const { secretHash: _h, ...shown } = lead;
+  return { ok: true, lead: shown };
+}
+__name(twinUse, "twinUse");
+async function twinVerified(store, { id, now, s }) {
+  const lead = await store.get(`t:lead:${id}`);
+  if (!lead) return { ok: false, why: "missing" };
+  lead.status = "approved";
+  lead.verifiedAt = new Date(now).toISOString();
+  lead.approvedUntil = now + s.approvalHours * 36e5;
+  await store.put(`t:lead:${id}`, lead);
+  return { ok: true };
+}
+__name(twinVerified, "twinVerified");
 
 // src/admin-page.js
 var _a;
@@ -375,6 +419,7 @@ input{font:inherit;width:100%;box-sizing:border-box;min-height:44px;padding:0 12
 <body>
 <main>
 <h1>AI twin requests</h1>
+<p style="color:var(--soft);margin-top:-6px">Visitors verify their own number by code. pending = code not entered yet, approved = verified, called = used their call.</p>
 <div id="login" hidden>
   <p>Enter your admin key. It stays on this phone only.</p>
   <input id="key" type="password" autocomplete="current-password">
@@ -398,13 +443,11 @@ function card(l){
   const st=document.createElement('span');st.className='st '+l.status;st.textContent=l.status;
   top.append(who,st);
   const meta=document.createElement('div');meta.className='meta';
-  meta.textContent=l.phone+' \xB7 asked '+when(l.at)+(l.calledAt?' \xB7 called '+when(l.calledAt):'');
+  meta.textContent=l.phone+' \xB7 asked '+when(l.at)+(l.verifiedAt?' \xB7 verified '+when(l.verifiedAt):'')+(l.calledAt?' \xB7 called '+when(l.calledAt):'');
   const row=document.createElement('div');row.className='row';
   const wa=document.createElement('a');wa.className='btn';wa.target='_blank';wa.rel='noopener';wa.textContent='WhatsApp';
-  wa.href='https://wa.me/'+l.phone.replace(/D/g,'')+'?text='+encodeURIComponent('Hi, this is Sathish. Thanks for asking to talk to my AI twin on my portfolio site. Could you confirm this is you?');
+  wa.href='https://wa.me/'+l.phone.replace(/D/g,'')+'?text='+encodeURIComponent('Hi, this is Sathish. Thanks for talking to my AI twin on my portfolio site.');
   row.append(wa);
-  if(l.status==='pending'||l.status==='declined'){const b=document.createElement('button');b.className='ok';b.textContent='Approve one call';b.onclick=()=>decide(l.id,true);row.append(b)}
-  if(l.status==='pending'||l.status==='approved'){const b=document.createElement('button');b.textContent='Decline';b.onclick=()=>decide(l.id,false);row.append(b)}
   c.append(top,meta,row);return c;
 }
 async function load(){
@@ -414,7 +457,6 @@ async function load(){
   const b=await r.json();const list=$('list');list.replaceChildren(...(b.leads||[]).map(card));
   msg((b.leads||[]).length?'':'No requests yet.');
 }
-async function decide(id,approve){msg('Saving...');await api('/twin/admin/decide',{id,approve});load()}
 function show(){$('login').hidden=!!key;$('app').hidden=!key;if(key)load()}
 $('save').onclick=()=>{key=$('key').value.trim();if(key){localStorage.setItem('twinAdminKey',key);show()}};
 $('reload').onclick=load;
@@ -452,6 +494,7 @@ input{font:inherit;width:100%;box-sizing:border-box;min-height:44px;padding:0 12
 <body>
 <main>
 <h1>AI twin requests</h1>
+<p style="color:var(--soft);margin-top:-6px">Visitors verify their own number by code. pending = code not entered yet, approved = verified, called = used their call.</p>
 <div id="login" hidden>
   <p>Enter your admin key. It stays on this phone only.</p>
   <input id="key" type="password" autocomplete="current-password">
@@ -475,13 +518,11 @@ function card(l){
   const st=document.createElement('span');st.className='st '+l.status;st.textContent=l.status;
   top.append(who,st);
   const meta=document.createElement('div');meta.className='meta';
-  meta.textContent=l.phone+' \xB7 asked '+when(l.at)+(l.calledAt?' \xB7 called '+when(l.calledAt):'');
+  meta.textContent=l.phone+' \xB7 asked '+when(l.at)+(l.verifiedAt?' \xB7 verified '+when(l.verifiedAt):'')+(l.calledAt?' \xB7 called '+when(l.calledAt):'');
   const row=document.createElement('div');row.className='row';
   const wa=document.createElement('a');wa.className='btn';wa.target='_blank';wa.rel='noopener';wa.textContent='WhatsApp';
-  wa.href='https://wa.me/'+l.phone.replace(/\\D/g,'')+'?text='+encodeURIComponent('Hi, this is Sathish. Thanks for asking to talk to my AI twin on my portfolio site. Could you confirm this is you?');
+  wa.href='https://wa.me/'+l.phone.replace(/\\D/g,'')+'?text='+encodeURIComponent('Hi, this is Sathish. Thanks for talking to my AI twin on my portfolio site.');
   row.append(wa);
-  if(l.status==='pending'||l.status==='declined'){const b=document.createElement('button');b.className='ok';b.textContent='Approve one call';b.onclick=()=>decide(l.id,true);row.append(b)}
-  if(l.status==='pending'||l.status==='approved'){const b=document.createElement('button');b.textContent='Decline';b.onclick=()=>decide(l.id,false);row.append(b)}
   c.append(top,meta,row);return c;
 }
 async function load(){
@@ -491,7 +532,6 @@ async function load(){
   const b=await r.json();const list=$('list');list.replaceChildren(...(b.leads||[]).map(card));
   msg((b.leads||[]).length?'':'No requests yet.');
 }
-async function decide(id,approve){msg('Saving...');await api('/twin/admin/decide',{id,approve});load()}
 function show(){$('login').hidden=!!key;$('app').hidden=!key;if(key)load()}
 $('save').onclick=()=>{key=$('key').value.trim();if(key){localStorage.setItem('twinAdminKey',key);show()}};
 $('reload').onclick=load;
@@ -517,14 +557,27 @@ var Guard = class extends DurableObject {
   async twinRequest(args) {
     return twinRequest(this.ctx.storage, { ...args, now: Date.now() });
   }
-  async twinDecide(args) {
-    return twinDecide(this.ctx.storage, { ...args, now: Date.now() });
+  async twinUse(args) {
+    return twinUse(this.ctx.storage, args);
+  }
+  async twinVerified(args) {
+    return twinVerified(this.ctx.storage, { ...args, now: Date.now() });
   }
   async twinStatus(args) {
     return twinStatus(this.ctx.storage, { ...args, now: Date.now() });
   }
   async twinLeads(s) {
     return twinLeads(this.ctx.storage, Date.now(), s);
+  }
+  // The "tts" instance counts spoken characters and keeps the greeting's audio.
+  async ttsAllow(args) {
+    return ttsAllow(this.ctx.storage, { ...args, now: Date.now() });
+  }
+  async getGreeting(key) {
+    return this.ctx.storage.get("greet:" + key);
+  }
+  async putGreeting(key, b64) {
+    await this.ctx.storage.put("greet:" + key, b64);
   }
 };
 async function notifySathish(env, lead) {
@@ -535,14 +588,32 @@ Name: ${lead.name || "(not given)"}
 Company: ${lead.company || "(not given)"}
 Phone: ${lead.phone}
 
-Check it on WhatsApp, then approve it on your admin page (/twin/admin on the Worker).`;
+They're getting a code on WhatsApp now. See every request on your admin page (/twin/admin on the Worker).`;
   await fetch(env.APPS_SCRIPT_URL, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ secret: env.APPS_SCRIPT_SECRET, to: env.NOTIFY_EMAIL, subject: "AI twin: new request to approve", text })
+    body: JSON.stringify({ secret: env.APPS_SCRIPT_SECRET, to: env.NOTIFY_EMAIL, subject: "AI twin: new request", text })
   });
 }
 __name(notifySathish, "notifySathish");
+async function verifyApi(env, path, form) {
+  if (env.TEST_VERIFY === "fake") {
+    if (path.endsWith("VerificationCheck")) return { status: form.Code === "123456" ? "approved" : "pending" };
+    return { status: "pending" };
+  }
+  const user = env.TWILIO_API_KEY_SID || env.TWILIO_ACCOUNT_SID, pass = env.TWILIO_API_KEY_SECRET || env.TWILIO_AUTH_TOKEN;
+  const r = await fetch(`https://verify.twilio.com/v2/Services/${env.TWILIO_VERIFY_SERVICE_SID}/${path}`, {
+    method: "POST",
+    headers: { authorization: "Basic " + btoa(`${user}:${pass}`), "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(form)
+  });
+  const b = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(`verify ${r.status} ${b.code || ""}`), { code: b.code, status: r.status });
+  return b;
+}
+__name(verifyApi, "verifyApi");
+var verifyReady = /* @__PURE__ */ __name((env) => env.TEST_VERIFY === "fake" || !!(env.TWILIO_VERIFY_SERVICE_SID && (env.TWILIO_API_KEY_SID || env.TWILIO_ACCOUNT_SID) && (env.TWILIO_API_KEY_SECRET || env.TWILIO_AUTH_TOKEN)), "verifyReady");
+var sendCode = /* @__PURE__ */ __name((env, phone, channel) => verifyApi(env, "Verifications", { To: phone, Channel: channel === "sms" ? "sms" : "whatsapp" }), "sendCode");
 async function twin(request, env, url, origin, headers, ctx) {
   const s = twinSettings(env);
   const stub = env.GUARD.get(env.GUARD.idFromName("twin"));
@@ -568,11 +639,6 @@ async function twin(request, env, url, origin, headers, ctx) {
       return Response.json({ error: "Wrong admin key." }, { status: 401 });
     }
     if (url.pathname === "/twin/admin/list") return Response.json({ leads: await stub.twinLeads(s) }, { headers: { "cache-control": "no-store" } });
-    if (url.pathname === "/twin/admin/decide" && request.method === "POST") {
-      const b2 = await readBody();
-      if (!b2 || typeof b2.id !== "string") return Response.json({ error: "Missing request." }, { status: 400 });
-      return Response.json(await stub.twinDecide({ id: b2.id, approve: b2.approve === true, s }));
-    }
     return new Response("Not found", { status: 404 });
   }
   if (request.method !== "POST") return new Response("Use POST", { status: 405, headers });
@@ -580,7 +646,7 @@ async function twin(request, env, url, origin, headers, ctx) {
   const b = await readBody();
   if (!b) return json({ error: "That request didn't look right." }, 400);
   if (url.pathname === "/twin/request") {
-    if (!env.ADMIN_KEY) return json({ error: "My AI twin isn't switched on yet." }, 503);
+    if (!env.ADMIN_KEY || !verifyReady(env)) return json({ error: "My AI twin isn't switched on yet." }, 503);
     if (b.website) return json({ ok: true, id: randomId(), secret: randomId() });
     const phone = normalPhone(b.phone);
     if (!phone) return json({ error: "Please enter your WhatsApp number with the country code, like +1 415 555 0100." }, 400);
@@ -591,8 +657,47 @@ async function twin(request, env, url, origin, headers, ctx) {
     const lead = { phone, name: cleanName(b.name), company: cleanName(b.company) };
     const gate = await stub.twinRequest({ ...lead, visitor, secretHash: await sha256hex(salt + secret), id, s });
     if (!gate.ok) return json({ error: twinMessage(gate.why) }, 429);
+    const channel = b.channel === "sms" ? "sms" : "whatsapp";
+    try {
+      await sendCode(env, phone, channel);
+    } catch (e) {
+      console.log("verify send failed", String(e));
+      return json({ ok: true, id, secret, sent: false, error: channel === "whatsapp" ? "I couldn't send a WhatsApp code to that number. Try a text message instead." : "I couldn't send a code to that number. Please check it and try again." });
+    }
     if (ctx) ctx.waitUntil(notifySathish(env, lead).catch((e) => console.log("notify failed", String(e))));
-    return json({ ok: true, id, secret });
+    return json({ ok: true, id, secret, sent: true, channel });
+  }
+  if (url.pathname === "/twin/resend") {
+    if (!verifyReady(env)) return json({ error: "My AI twin isn't switched on yet." }, 503);
+    if (typeof b.id !== "string" || typeof b.secret !== "string") return json({ error: twinMessage("missing") }, 400);
+    const use = await stub.twinUse({ id: b.id, secretHash: await sha256hex(salt + b.secret), kind: "send", max: 3 });
+    if (!use.ok) return json({ error: twinMessage(use.why) }, 429);
+    const channel = b.channel === "sms" ? "sms" : "whatsapp";
+    try {
+      await sendCode(env, use.lead.phone, channel);
+    } catch (e) {
+      console.log("verify resend failed", String(e));
+      return json({ error: "I couldn't send a code to that number. Please check it and try again." }, 502);
+    }
+    return json({ ok: true, sent: true, channel });
+  }
+  if (url.pathname === "/twin/verify") {
+    if (!verifyReady(env)) return json({ error: "My AI twin isn't switched on yet." }, 503);
+    if (typeof b.id !== "string" || typeof b.secret !== "string") return json({ error: twinMessage("missing") }, 400);
+    const code = String(b.code || "").replace(/\D/g, "");
+    if (code.length < 4 || code.length > 10) return json({ error: "Enter the code from WhatsApp or your text message." }, 400);
+    const use = await stub.twinUse({ id: b.id, secretHash: await sha256hex(salt + b.secret), kind: "try", max: 5 });
+    if (!use.ok) return json({ error: twinMessage(use.why) }, 429);
+    let check;
+    try {
+      check = await verifyApi(env, "VerificationCheck", { To: use.lead.phone, Code: code });
+    } catch (e) {
+      console.log("verify check failed", String(e));
+      return json({ error: e.status === 404 ? "That code has expired. Ask for a new one." : "I couldn't check that code just now. Please try again." }, 400);
+    }
+    if (check.status !== "approved") return json({ error: "That code isn't right. Please check it and try again." }, 400);
+    await stub.twinVerified({ id: b.id, s });
+    return json({ status: "approved" });
   }
   if (url.pathname === "/twin/status") {
     if (typeof b.id !== "string" || typeof b.secret !== "string") return json({ error: twinMessage("missing") }, 400);
@@ -616,6 +721,26 @@ async function twin(request, env, url, origin, headers, ctx) {
   return new Response("Not found", { status: 404 });
 }
 __name(twin, "twin");
+async function speak(env, text) {
+  const t = ttsSettings(env);
+  if (env.TEST_TTS === "fake") return toBase64(new TextEncoder().encode("ID3fake-mp3:" + text.slice(0, 20)));
+  const out = await env.AI.run(t.model, { text, speaker: t.speaker, encoding: "mp3" });
+  const buf = out instanceof ReadableStream ? await new Response(out).arrayBuffer() : out && out.audio ? Uint8Array.from(atob(out.audio), (c) => c.charCodeAt(0)).buffer : out instanceof ArrayBuffer ? out : null;
+  return buf && buf.byteLength > 100 ? toBase64(buf) : null;
+}
+__name(speak, "speak");
+async function spokenAnswer(env, text, visitor) {
+  const t = ttsSettings(env);
+  if (!t.on) return null;
+  try {
+    const ok = await env.GUARD.get(env.GUARD.idFromName("tts")).ttsAllow({ visitor, chars: text.length, s: t });
+    return ok ? await speak(env, text) : null;
+  } catch (err) {
+    console.log("tts failed", String(err));
+    return null;
+  }
+}
+__name(spokenAnswer, "spokenAnswer");
 var cors = /* @__PURE__ */ __name((origin) => ({
   "Access-Control-Allow-Origin": origin,
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -652,6 +777,22 @@ var index_default = {
     if (request.method === "OPTIONS") return new Response(null, { status: okOrigin ? 204 : 403, headers });
     if (url.pathname === "/health") return Response.json({ ok: true, greeting: GREETING }, { headers });
     if (url.pathname.startsWith("/twin/")) return twin(request, env, url, origin, headers, ctx);
+    if (url.pathname === "/greeting.mp3") {
+      const t = ttsSettings(env), key = (await sha256hex(t.model + t.speaker + GREETING)).slice(0, 16);
+      const stub = env.GUARD.get(env.GUARD.idFromName("tts"));
+      let b64 = await stub.getGreeting(key);
+      if (!b64 && t.on) {
+        try {
+          b64 = await speak(env, GREETING);
+          if (b64) await stub.putGreeting(key, b64);
+        } catch (e) {
+          console.log("greeting tts failed", String(e));
+        }
+      }
+      if (!b64) return new Response("No audio", { status: 404, headers });
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      return new Response(bytes, { headers: { ...headers, "content-type": "audio/mpeg", "cache-control": "public, max-age=86400" } });
+    }
     if (url.pathname !== "/ask") return new Response("Not found", { status: 404 });
     if (request.method !== "POST") return new Response("Use POST", { status: 405, headers });
     if (!okOrigin) return Response.json({ error: "Not allowed from this site." }, { status: 403 });
@@ -673,7 +814,8 @@ var index_default = {
     try {
       const answer = await ask(env, clean.messages, s);
       if (!answer) throw new Error("empty answer");
-      return Response.json({ answer }, { headers });
+      const audio = body.voice === true ? await spokenAnswer(env, answer, visitor) : null;
+      return Response.json(audio ? { answer, audio } : { answer }, { headers });
     } catch (err) {
       console.log("ask failed", String(err));
       return Response.json(
