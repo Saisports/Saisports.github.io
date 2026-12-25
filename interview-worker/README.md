@@ -58,3 +58,29 @@ on Cloudflare). No account needed.
 
 - Your cloned voice (Fish Audio) can replace the browser voice, with a daily cap.
 - The phone-line version (Twilio ConversationRelay + emailed code) is on the `interview-me` branch.
+
+## Talk to my AI twin (second button)
+
+Visitors enter their name, company and WhatsApp number, tick that you may keep it, and get a code by
+WhatsApp from Twilio Verify on your personal Twilio account ("Send by text instead" if WhatsApp doesn't
+arrive). The right code unlocks one short Vapi web call (3 minutes) with the "Sathish AI twin" assistant
+in your cloned voice. No manual approval.
+
+- **Your log:** `https://interview-me.sathish-26-ai.workers.dev/twin/admin` (read-only). Enter your admin
+  key once on your phone. It lists name, company, number, when they verified and called, and a WhatsApp
+  button to follow up. Numbers are deleted after 90 days.
+- **Optional heads-up email** for each new request: set `APPS_SCRIPT_URL`, `APPS_SCRIPT_SECRET` and `NOTIFY_EMAIL`.
+- **Limits:** 30 new numbers a day site-wide, 3 per visitor, 3 code sends and 5 code tries per request.
+- **Spending:** Verify charges about $0.05 per successful verification plus a small message fee; each call
+  uses Vapi and ElevenLabs credit. The Worker signs a 10-minute Vapi token for that one assistant and this
+  site, once per verified number.
+
+Secrets to add (Cloudflare dashboard > Worker > Settings > Variables, as Secret):
+- `ADMIN_KEY`: done.
+- `VAPI_PRIVATE_KEY` and `VAPI_ORG_ID`: from the Vapi dashboard.
+- `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` (or `TWILIO_API_KEY_SID` + `TWILIO_API_KEY_SECRET`): your personal Twilio account.
+- `TWILIO_VERIFY_SERVICE_SID`: create a Verify Service in the Twilio console (Verify > Services), with WhatsApp and SMS turned on.
+
+Then set `"twin": true` under `interview` in data.json to show the button.
+
+Your cloned voice is already set on the "Sathish AI twin" assistant in Vapi (ElevenLabs).

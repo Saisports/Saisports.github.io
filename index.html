@@ -78,6 +78,7 @@ footer{padding:28px 0;font-size:14px;color:var(--soft);border-top:1px solid var(
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .lnote{color:var(--soft);max-width:60ch;margin:0 0 18px}.certs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}.cert{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--bg2)}.cert small{color:var(--cyan);font-weight:600}.cert h3{margin:6px 0 10px;font-size:1.05rem}.cert .st{font-size:.8rem;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.08)}.cert .st.on{background:var(--cyan);color:#0e0b14;font-weight:700}
 .iv{position:fixed;max-width:480px;width:calc(100% - 32px);border:1px solid var(--line);border-radius:20px;background:var(--bg2);color:var(--ink);padding:24px}.iv::backdrop{background:rgba(9,7,14,.75)}.iv h3{margin:0 0 6px;font-size:22px}.iv p{color:var(--soft);margin:0 0 12px}.iv .x{position:absolute;top:10px;right:14px;background:none;border:0;color:var(--soft);font-size:24px;cursor:pointer}.iv .log{max-height:min(46vh,340px);overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin:0 0 12px;padding:2px}.iv .m{padding:10px 14px;border-radius:14px;max-width:88%;line-height:1.45}.iv .m.ai{background:rgba(255,255,255,.06);align-self:flex-start}.iv .m.me{background:var(--cyan);color:#0e0b14;align-self:flex-end}.iv .m.wait{opacity:.6}.iv .row{display:flex;gap:8px;align-items:center}.iv input{flex:1;min-width:0;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:16px Inter,sans-serif}.iv .talk{min-width:120px}.iv .talk[aria-pressed=true]{background:var(--cyan);color:#0e0b14}.iv small{display:block;color:var(--soft);margin-top:12px}.iv label.sp{display:flex;gap:6px;align-items:center;color:var(--soft);font-size:14px;margin-top:10px}#ivMsg:empty{display:none}#ivMsg{color:var(--cyan);margin:8px 0 0}
+.iv .tw label{display:block;font-weight:600;margin:0 0 6px}.iv .tw input[type=text],.iv .tw input[type=tel]{width:100%;box-sizing:border-box;margin:0 0 10px}.iv .tw .ck{display:flex;gap:8px;align-items:flex-start;font-weight:400;color:var(--soft);font-size:14px;margin:4px 0 12px}.iv .tw .ck input{flex:none;min-height:0;width:auto;margin-top:3px}.iv .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 </style>
 </head>
 <body>
@@ -139,6 +140,29 @@ footer{padding:28px 0;font-size:14px;color:var(--soft);border-top:1px solid var(
   <label class="sp"><input type="checkbox" id="ivSpeak" checked style="flex:none;min-height:0;width:auto"> Read answers aloud</label>
   <small id="ivVoice" style="margin-top:6px"></small>
   <small>Speech is handled by your browser. Your questions go to my assistant only to answer them. It's an AI, so check anything important with me on LinkedIn.</small>
+</dialog>
+<dialog id="twDlg" class="iv" aria-labelledby="twTitle">
+  <form method="dialog"><button class="x" aria-label="Close">&times;</button></form>
+  <h3 id="twTitle">Talk to my AI twin</h3>
+  <p>A short voice call with an AI that speaks in a clone of my voice. It's an AI, not me. Confirm your WhatsApp number with a code, then the call starts here.</p>
+  <div class="tw" id="twAsk">
+    <label for="twName">Your name</label><input type="text" id="twName" maxlength="60" autocomplete="name">
+    <label for="twCo">Company (optional)</label><input type="text" id="twCo" maxlength="60" autocomplete="organization">
+    <label for="twPhone">WhatsApp number, with country code</label><input type="tel" id="twPhone" placeholder="+1 415 555 0100" autocomplete="tel">
+    <div class="hp" aria-hidden="true"><input id="twHp" tabindex="-1" autocomplete="off"></div>
+    <label class="ck"><input type="checkbox" id="twOk"> I'm happy for Sathish to keep my number and contact me on WhatsApp about this call.</label>
+    <div class="row"><button class="btn main" type="button" id="twSend">Send my code</button></div>
+  </div>
+  <div class="tw" id="twCodeStep" hidden>
+    <label for="twCode">Enter the code we sent you</label><input type="text" id="twCode" inputmode="numeric" maxlength="10" autocomplete="one-time-code">
+    <div class="row"><button class="btn main" type="button" id="twVerify">Confirm</button><button class="btn" type="button" id="twSms">Send by text instead</button></div>
+  </div>
+  <div id="twGo" hidden>
+    <p>You're confirmed. The call lasts up to 3 minutes and works once.</p>
+    <div class="row"><button class="btn main" type="button" id="twStart">Start the call</button><button class="btn" type="button" id="twEnd" hidden>End call</button></div>
+  </div>
+  <p id="twMsg" role="status" style="color:var(--cyan);margin:8px 0 0"></p>
+  <small>Uses your microphone. Your number is kept for up to 90 days so I can follow up, and isn't shared.</small>
 </dialog>
 <footer><div class="wrap">Built with Three.js. All page content comes from data.json.</div></footer>
 
@@ -203,6 +227,61 @@ function setupInterview(server,greeting){
   dlg.addEventListener('close',()=>{stopRec();stopAudio();if(synth)synth.cancel()});
 }
 </script>
+<script>
+// "Talk to my AI twin": visitor leaves a WhatsApp number, Sathish confirms it and approves one Vapi call.
+// Shown only when data.json has interview.server set and interview.twin true.
+function setupTwin(server){
+  server=server.replace(/\/$/,'');
+  const get=id=>document.getElementById(id),dlg=get('twDlg'),msg=t=>{get('twMsg').textContent=t||''};
+  const KEY='twinRequest';let req=JSON.parse(localStorage.getItem(KEY)||'null'),vapi=null;
+  const view=v=>{get('twAsk').hidden=v!=='ask';get('twCodeStep').hidden=v!=='code';get('twGo').hidden=v!=='go'};
+  const post=async(path,body)=>{const r=await fetch(server+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const b=await r.json().catch(()=>({}));if(!r.ok)throw new Error(b.error||'That did not work. Please try again.');return b};
+  const forget=()=>{localStorage.removeItem(KEY);req=null};
+  async function check(){
+    if(!req)return view('ask');
+    try{const b=await post('/twin/status',req);
+      if(b.status==='approved')view('go');
+      else if(b.status==='pending')view('code');
+      else{forget();view('ask');msg(b.status==='called'?'You\'ve already had your call. Thanks for talking to my AI twin!':b.status==='expired'?'That confirmation has expired. You can start again.':'You can start again.')}
+    }catch(e){forget();view('ask');msg(e.message)}
+  }
+  get('twSend').onclick=async()=>{
+    const phone=get('twPhone').value.trim();if(!phone){msg('Please enter your WhatsApp number.');return}
+    if(!get('twOk').checked){msg('Please tick the box so I can contact you on WhatsApp.');return}
+    get('twSend').disabled=true;msg('Sending...');
+    try{const b=await post('/twin/request',{name:get('twName').value,company:get('twCo').value,phone,consent:true,website:get('twHp').value});
+      req={id:b.id,secret:b.secret};localStorage.setItem(KEY,JSON.stringify(req));view('code');
+      msg(b.sent?'Code sent on WhatsApp. It can take a minute.':(b.error||'I couldn\'t send a WhatsApp code. Try a text message instead.'))}
+    catch(e){msg(e.message)}finally{get('twSend').disabled=false}
+  };
+  get('twSms').onclick=async()=>{if(!req)return view('ask');get('twSms').disabled=true;msg('Sending...');
+    try{await post('/twin/resend',{...req,channel:'sms'});msg('Code sent by text message.')}catch(e){msg(e.message)}finally{get('twSms').disabled=false}};
+  get('twVerify').onclick=async()=>{const code=get('twCode').value.trim();if(!code){msg('Enter the code you received.');return}
+    get('twVerify').disabled=true;msg('Checking...');
+    try{await post('/twin/verify',{...req,code});get('twCode').value='';view('go');msg('')}catch(e){msg(e.message);if(/send your number again/.test(e.message)){forget();view('ask')}}finally{get('twVerify').disabled=false}};
+  get('twCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();get('twVerify').click()}});
+  get('twStart').onclick=async()=>{
+    get('twStart').disabled=true;msg('Connecting...');
+    try{
+      const b=await post('/twin/status',{...req,start:true});
+      if(b.status!=='start'){await check();return}
+      forget();
+      const Vapi=(await import('https://esm.sh/@vapi-ai/web')).default;
+      vapi=new Vapi(b.token);
+      vapi.on('call-start',()=>{msg('Connected. Ask about my work, projects or career.');get('twStart').hidden=true;get('twEnd').hidden=false});
+      vapi.on('call-end',()=>{msg('Call ended. Thanks for talking to my AI twin!');get('twEnd').hidden=true;vapi=null});
+      vapi.on('error',e=>{msg('The call dropped: '+((e&&e.message)||'unknown error'))});
+      await vapi.start(b.assistantId);
+    }catch(e){msg(e.message)}finally{get('twStart').disabled=false}
+  };
+  get('twEnd').onclick=()=>{if(vapi)vapi.stop()};
+  document.querySelectorAll('[data-tw]').forEach(b=>b.addEventListener('click',()=>{
+    const m=get('mic');if(m&&m.getAttribute('aria-pressed')==='true')m.click();
+    msg('');dlg.showModal();check();
+  }));
+  dlg.addEventListener('close',()=>{if(vapi)vapi.stop()});
+}
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
@@ -233,13 +312,17 @@ function render(d){
   if(c.email)links.push(`<span class="btn">${esc(c.email)}</span>`);
   if(c.github)links.push(`<a class="btn" href="${esc(c.github)}">GitHub</a>`);
   const iv=d.interview||{},ivBtn='<button class="btn main" type="button" data-iv>Interview me</button>';
+  const twBtn='<button class="btn" type="button" data-tw>Talk to my AI twin</button>';
+  if(iv.server&&iv.twin)links.unshift(twBtn);
   if(iv.server)links.unshift(ivBtn);
   $('contactList').innerHTML=links.join('');
   const hl=['<a class="btn main" href="#projects">See projects</a>'];
+  if(iv.server&&iv.twin)hl.splice(1,0,twBtn);
   if(iv.server)hl.unshift(ivBtn);
   if(c.linkedin)hl.push(`<a class="btn" href="${esc(c.linkedin)}">LinkedIn</a>`);
   if(c.github)hl.push(`<a class="btn" href="${esc(c.github)}">GitHub</a>`);
   $('heroLinks').innerHTML=hl.join('');
+  if(iv.server&&iv.twin)setupTwin(iv.server);
   if(iv.server)setupInterview(iv.server,iv.greeting||"Hi, I'm an AI assistant Sathish built, not Sathish himself. Ask me about his work, his voice AI projects, his career, or the roles he's looking for.");
   if(d.hero&&d.hero.image){const im=new Image();im.alt=d.hero.alt||d.name;im.onload=()=>$('me').appendChild(im);im.src=d.hero.image}
   $('note').textContent=d.sampleNote||'';

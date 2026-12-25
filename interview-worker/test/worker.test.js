@@ -62,6 +62,34 @@ test("worker answers from allowed origin and enforces limits", { timeout: 90000 
   assert.equal(health.ok, true);
 });
 
+test("AI twin: request, Verify code, one call token, read-only admin log", { timeout: 90000 }, async (t) => {
+  const base = await startDev(t, 8795, "echo", ["--var", "ADMIN_KEY:adm-test-key", "--var", "VAPI_PRIVATE_KEY:pk-test", "--var", "VAPI_ORG_ID:org-1", "--var", "TEST_VERIFY:fake"]);
+  const post = (path, body, extra = {}) => fetch(base + path, { method: "POST", headers: { "content-type": "application/json", Origin: SITE, ...extra }, body: JSON.stringify(body) });
+  assert.equal((await post("/twin/request", { phone: "12345", consent: true })).status, 400);
+  assert.equal((await post("/twin/request", { phone: "+14155550100" })).status, 400); // no consent tick
+  const r = await post("/twin/request", { name: "Asha", company: "Acme", phone: "+1 415 555 0100", consent: true });
+  assert.equal(r.status, 200);
+  const { id, secret, sent, channel } = await r.json();
+  assert.equal(sent, true); assert.equal(channel, "whatsapp");
+  assert.equal((await (await post("/twin/status", { id, secret, start: true })).json()).status, "pending"); // no call before the code
+  assert.equal((await post("/twin/resend", { id, secret, channel: "sms" })).status, 200);
+  assert.equal((await post("/twin/verify", { id, secret: "wrong", code: "123456" })).status, 429);
+  assert.match((await (await post("/twin/verify", { id, secret, code: "000000" })).json()).error, /isn't right/);
+  assert.equal((await (await post("/twin/verify", { id, secret, code: "123456" })).json()).status, "approved");
+  // read-only admin log
+  assert.match(await (await fetch(base + "/twin/admin")).text(), /AI twin requests/);
+  assert.equal((await fetch(base + "/twin/admin/list")).status, 401);
+  const list = await (await fetch(base + "/twin/admin/list", { headers: { authorization: "Bearer adm-test-key" } })).json();
+  assert.equal(list.leads[0].phone, "+14155550100"); assert.equal(list.leads[0].status, "approved");
+  assert.equal(list.leads[0].secretHash, undefined);
+  assert.equal((await fetch(base + "/twin/admin/decide", { method: "POST", headers: { authorization: "Bearer adm-test-key" }, body: "{}" })).status, 404);
+  const go = await (await post("/twin/status", { id, secret, start: true })).json();
+  assert.equal(go.status, "start");
+  assert.equal(go.assistantId, "a00ade37-4e97-4c73-ad9b-7c3523282f19");
+  assert.equal(go.token.split(".").length, 3);
+  assert.equal((await (await post("/twin/status", { id, secret, start: true })).json()).status, "called");
+});
+
 test("natural voice: answers come with audio until the daily budget runs out", { timeout: 90000 }, async (t) => {
   const base = await startDev(t, 8794, "echo", ["--var", "TEST_TTS:fake", "--var", "TTS_CHARS_PER_DAY:120"]);
   const askV = (q) => fetch(base + "/ask", { method: "POST", headers: { "content-type": "application/json", Origin: SITE },
