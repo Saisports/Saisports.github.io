@@ -2,6 +2,9 @@ name = "interview-me"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
+# Import the admin page as text.
+rules = [{ type = "Text", globs = ["**/*.html"], fallthrough = true }]
+
 # Free open models on Cloudflare (10,000 Neurons a day on the free plan). No API key needed.
 [ai]
 binding = "AI"
@@ -25,3 +28,13 @@ MAX_QUESTION_CHARS = "300"
 MAX_HISTORY_MESSAGES = "6"
 MAX_ANSWER_TOKENS = "160"
 MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"   # main model; Llama 3.1 8B is the fallback
+
+
+# AI twin button: visitor leaves a WhatsApp number, Sathish checks it and approves one short Vapi call.
+TWIN_REQUESTS_PER_DAY = "30"          # new numbers for the whole site per day
+TWIN_REQUESTS_PER_VISITOR_DAY = "3"
+TWIN_APPROVAL_HOURS = "48"            # an approval allows one call within this time
+TWIN_LEAD_DAYS = "90"                 # saved numbers are deleted after this many days
+VAPI_TWIN_ASSISTANT_ID = "3aac4866-9279-4acb-bbb8-d64dce7f8620"   # "Sathish interview line" in Vapi (calm Zoe voice until your clone exists)
+# VAPI_ORG_ID can be a var too; secrets (never in this file):
+# ADMIN_KEY, VAPI_PRIVATE_KEY, TWIN_SALT, and optionally APPS_SCRIPT_URL, APPS_SCRIPT_SECRET, NOTIFY_EMAIL

@@ -94,3 +94,101 @@ export async function hashVisitor(ip, day, salt = "") {
   const buf = await crypto.subtle.digest("SHA-256", data);
   return [...new Uint8Array(buf)].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+
+// ---- "Talk to my AI twin": visitor leaves a phone number, Sathish checks it on WhatsApp and approves
+// it from his admin page, then the visitor gets one short Vapi web call in his voice. ----
+
+export const twinSettings = (env) => ({
+  requestsPerDay: num(env.TWIN_REQUESTS_PER_DAY, 30),          // new numbers for the whole site per day
+  requestsPerVisitorDay: num(env.TWIN_REQUESTS_PER_VISITOR_DAY, 3),
+  approvalHours: num(env.TWIN_APPROVAL_HOURS, 48),             // an approval is good for one call within this time
+  leadDays: num(env.TWIN_LEAD_DAYS, 90),                       // numbers are deleted after this many days
+});
+
+// +91 98765 43210, 0091-98765-43210 -> "+919876543210". Needs a country code. Returns "" if it doesn't look right.
+export function normalPhone(raw) {
+  let t = String(raw || "").trim().replace(/[\s().-]/g, "");
+  if (t.startsWith("00")) t = "+" + t.slice(2);
+  return /^\+[1-9]\d{7,14}$/.test(t) ? t : "";
+}
+export const cleanName = (n) => String(n || "").replace(/[<>\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
+export const randomId = (bytes = 16) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
+const dayOf = (now) => new Date(now).toISOString().slice(0, 10);
+const bump = async (store, key) => { const v = ((await store.get(key)) || 0) + 1; await store.put(key, v); return v; };
+
+// Visitor asks for a call. Returns { ok, id } or { ok:false, why }.
+export async function twinRequest(store, { phone, name, company, visitor, secretHash, id, now, s }) {
+  const day = dayOf(now);
+  if (((await store.get(`t:req:${day}`)) || 0) >= s.requestsPerDay) return { ok: false, why: "daily" };
+  if (((await store.get(`t:vreq:${day}:${visitor}`)) || 0) >= s.requestsPerVisitorDay) return { ok: false, why: "visitor" };
+  await bump(store, `t:req:${day}`);
+  await bump(store, `t:vreq:${day}:${visitor}`);
+  await store.put(`t:lead:${id}`, { id, phone, name, company, at: new Date(now).toISOString(), status: "pending", secretHash });
+  return { ok: true, id };
+}
+
+// Sathish approves or declines a request from his admin page.
+export async function twinDecide(store, { id, approve, now, s }) {
+  const lead = await store.get(`t:lead:${id}`);
+  if (!lead) return { ok: false, why: "missing" };
+  lead.status = approve ? "approved" : "declined";
+  lead.decidedAt = new Date(now).toISOString();
+  if (approve) lead.approvedUntil = now + s.approvalHours * 3600000;
+  await store.put(`t:lead:${id}`, lead);
+  return { ok: true, status: lead.status };
+}
+
+// The visitor's page asks where its request stands. An approval is used up by the first call it starts.
+export async function twinStatus(store, { id, secretHash, start, now }) {
+  const lead = await store.get(`t:lead:${id}`);
+  if (!lead || lead.secretHash !== secretHash) return { ok: false, why: "missing" };
+  if (lead.status === "approved" && lead.approvedUntil < now) return { ok: true, status: "expired" };
+  if (lead.status === "approved" && start) {
+    lead.status = "called";
+    lead.calledAt = new Date(now).toISOString();
+    await store.put(`t:lead:${id}`, lead);
+    return { ok: true, status: "start" };
+  }
+  return { ok: true, status: lead.status };
+}
+
+// Everything for Sathish's admin page, newest first. Old numbers and old day counters are deleted here.
+export async function twinLeads(store, now, s) {
+  const all = await store.list({ prefix: "t:" });
+  const cutoff = now - s.leadDays * 86400000, today = dayOf(now), out = [];
+  for (const [key, val] of all) {
+    if (key.startsWith("t:lead:")) {
+      if (Date.parse(val.at) < cutoff) await store.delete(key);
+      else { const { secretHash, ...shown } = val; out.push(shown); }
+    } else if (/^t:(req|vreq):/.test(key) && !key.includes(today)) await store.delete(key);
+  }
+  return out.sort((a, b) => b.at.localeCompare(a.at));
+}
+
+export const twinMessage = (why) => ({
+  daily: "My AI twin has had all the requests it can take today. Please try again tomorrow, or reach Sathish on LinkedIn.",
+  visitor: "You've already sent a few requests today. Sathish will be in touch on WhatsApp.",
+  missing: "I couldn't find that request. Please send your number again.",
+}[why] || "That didn't work. Please try again.");
+
+const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64urlText = (t) => b64url(new TextEncoder().encode(t));
+
+// A short-lived Vapi public token that can only start this one assistant, from this site.
+export async function vapiToken({ privateKey, orgId, assistantId, origin, now, minutes = 10 }) {
+  const header = { alg: "HS256", typ: "JWT" };
+  const payload = {
+    orgId,
+    token: { tag: "public", restrictions: { enabled: true, allowedOrigins: [origin], allowedAssistantIds: [assistantId] } },
+    iat: Math.floor(now / 1000),
+    exp: Math.floor(now / 1000) + minutes * 60,
+  };
+  const data = `${b64urlText(JSON.stringify(header))}.${b64urlText(JSON.stringify(payload))}`;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(privateKey), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return `${data}.${b64url(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data)))}`;
+}
+
+export async function sha256hex(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}

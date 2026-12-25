@@ -174,6 +174,8 @@
   "learningNote": "17 licenses and certifications on LinkedIn so far, most of them LinkedIn Learning courses, and the list keeps growing.",
   "interview": {
     "server": "https://interview-me.sathish-26-ai.workers.dev",
-    "_note": "Put the Interview me Worker's https address here (like https://interview-me.YOUR-SUBDOMAIN.workers.dev) to show the button. Empty keeps it hidden."
+    "_note": "Put the Interview me Worker's https address here (like https://interview-me.YOUR-SUBDOMAIN.workers.dev) to show the button. Empty keeps it hidden.",
+    "twin": false,
+    "_twinNote": "Set twin to true to show the Talk to my AI twin button, once the Worker has ADMIN_KEY and the Vapi settings."
   }
 }
